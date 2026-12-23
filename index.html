@@ -52,11 +52,12 @@
       padding: 10px 12px;
       background: #131722;
       border-bottom: 1px solid #1e222d;
+      gap: 8px;
     }
     .ticker-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .ticker-name {
@@ -69,14 +70,13 @@
       color: #787b86;
       margin-top: 2px;
     }
-    /* 新增：红框位置可用金额徽章样式 */
-    .balance-box {
+    .stat-box {
       background: #1e222d;
       border: 1px solid #2a2e39;
       border-radius: 8px;
       padding: 5px 10px;
     }
-    .balance-label {
+    .stat-label {
       font-size: 10px;
       color: #848e9c;
     }
@@ -86,8 +86,15 @@
       color: #f0b90b;
       margin-top: 1px;
     }
+    .pnl-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: #089981;
+      margin-top: 1px;
+    }
     .ticker-price-box {
       text-align: right;
+      flex-shrink: 0;
     }
     .ticker-price {
       font-size: 18px;
@@ -101,13 +108,18 @@
     }
     .toolbar {
       display: none;
-      flex-wrap: wrap;
+      flex-direction: column;
       gap: 6px;
-      padding: 8px;
+      padding: 8px 10px;
       background: #1e222d;
       border-bottom: 1px solid #2a2e39;
-      align-items: center;
       z-index: 10;
+    }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
     }
     .ctrl-btn {
       padding: 6px 10px;
@@ -121,10 +133,11 @@
     .btn-up { background: #089981; }
     .btn-down { background: #f23645; }
     .btn-auto { background: #2962ff; }
-    .btn-gold { background: #d99b00; color: #131722; }
+    .btn-gold { background: #f0b90b; color: #131722; }
+    .btn-purple { background: #8e44ad; }
     .btn-reset { background: #5d606b; }
     input {
-      width: 85px;
+      width: 88px;
       padding: 5px 8px;
       border-radius: 6px;
       border: 1px solid #363a45;
@@ -166,12 +179,17 @@
     <div class="ticker-left">
       <div>
         <div class="ticker-name" id="displayTitle">BTC/USDT 比特币</div>
-        <div class="ticker-sub">永续合约 · 实时同步行情</div>
+        <div class="ticker-sub" id="entryPriceSub">持仓基准价: 65000.00</div>
       </div>
-      <!-- 红框位置：可用金额显示区 -->
-      <div class="balance-box">
-        <div class="balance-label">可用金额 (USDT)</div>
-        <div class="balance-value" id="displayBalance">10,000.00</div>
+      <!-- 可用金额框 -->
+      <div class="stat-box">
+        <div class="stat-label">可用金额 (USDT)</div>
+        <div class="balance-value" id="displayBalance">50,000.00</div>
+      </div>
+      <!-- 新增：红框中间位置实时盈亏计算框 -->
+      <div class="stat-box">
+        <div class="stat-label" id="pnlLabel">实时盈利 (USDT)</div>
+        <div class="pnl-value" id="displayPnl">+0.00</div>
       </div>
     </div>
     <div class="ticker-price-box">
@@ -181,15 +199,20 @@
   </div>
 
   <div class="toolbar" id="adminToolbar">
-    <button class="ctrl-btn btn-up" onclick="movePrice(0.02)">拉升 +2%</button>
-    <button class="ctrl-btn btn-down" onclick="movePrice(-0.02)">下跌 -2%</button>
-    <input type="number" step="any" id="targetPrice" placeholder="指定价格" />
-    <button class="ctrl-btn btn-auto" onclick="setExactPrice()">设定</button>
-    <!-- 新增：管理员修改可用金额控件 -->
-    <input type="number" step="any" id="targetBalance" placeholder="可用金额" />
-    <button class="ctrl-btn btn-gold" onclick="setBalance()">改余额</button>
-    <button class="ctrl-btn btn-auto" id="autoBtn" onclick="toggleAuto()">自动波动</button>
-    <button class="ctrl-btn btn-reset" onclick="resetChart()">重置</button>
+    <div class="toolbar-row">
+      <button class="ctrl-btn btn-up" onclick="movePrice(0.02)">拉升 +2%</button>
+      <button class="ctrl-btn btn-down" onclick="movePrice(-0.02)">下跌 -2%</button>
+      <input type="number" step="any" id="targetPrice" placeholder="指定价格" />
+      <button class="ctrl-btn btn-auto" onclick="setExactPrice()">设定价格</button>
+    </div>
+    <div class="toolbar-row">
+      <input type="number" step="any" id="targetBalance" placeholder="可用金额" />
+      <button class="ctrl-btn btn-gold" onclick="setBalance()">改余额</button>
+      <input type="number" step="any" id="targetEntry" placeholder="持仓成本价" />
+      <button class="ctrl-btn btn-purple" onclick="setEntryPrice()">设成本价</button>
+      <button class="ctrl-btn btn-auto" id="autoBtn" onclick="toggleAuto()">自动波动</button>
+      <button class="ctrl-btn btn-reset" onclick="resetChart()">重置</button>
+    </div>
   </div>
 
   <div id="chart"></div>
@@ -217,26 +240,55 @@
       }
     }
 
-    // 实时监听可用金额变化（全员同步）
+    let currentBalance = 50000;
+    let currentEntryPrice = 65000;
+    let currentLatestPrice = 65000;
+
+    // 实时监听可用金额变化
     const balanceRef = db.ref("account_balance");
     balanceRef.on("value", (snapshot) => {
       const val = snapshot.val();
       if (val === null || val === undefined) {
-        balanceRef.set(10000);
+        balanceRef.set(50000);
         return;
       }
-      document.getElementById("displayBalance").textContent = Number(val).toLocaleString("en-US", {
+      currentBalance = Number(val);
+      document.getElementById("displayBalance").textContent = currentBalance.toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
+      calculatePnl();
     });
 
-    // 管理员设置新的可用金额
     function setBalance() {
       const val = parseFloat(document.getElementById("targetBalance").value);
       if (isNaN(val) || val < 0) return;
       balanceRef.set(val);
       document.getElementById("targetBalance").value = "";
+    }
+
+    // 计算并刷新实时盈利/亏损金额
+    function calculatePnl() {
+      if (!currentEntryPrice || currentEntryPrice <= 0) return;
+      const ratio = (currentLatestPrice - currentEntryPrice) / currentEntryPrice;
+      const pnlAmount = currentBalance * ratio;
+      const pnlLabelEl = document.getElementById("pnlLabel");
+      const pnlValueEl = document.getElementById("displayPnl");
+
+      const formatted = Math.abs(pnlAmount).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      if (pnlAmount >= 0) {
+        pnlLabelEl.textContent = "实时盈利 (USDT)";
+        pnlValueEl.textContent = "+" + formatted;
+        pnlValueEl.style.color = "#089981";
+      } else {
+        pnlLabelEl.textContent = "实时亏损 (USDT)";
+        pnlValueEl.textContent = "-" + formatted;
+        pnlValueEl.style.color = "#f23645";
+      }
     }
 
     const chart = LightweightCharts.createChart(document.getElementById("chart"), {
@@ -256,6 +308,7 @@
     let currentCoin = "BTC";
     let currentBasePrice = 65000;
     let currentRef = null;
+    let entryRef = null;
     let allCandles = [];
     let timer = null;
 
@@ -264,20 +317,38 @@
       return val.toFixed(2);
     }
 
+    function setEntryPrice() {
+      const val = parseFloat(document.getElementById("targetEntry").value);
+      if (isNaN(val) || val <= 0 || !entryRef) return;
+      entryRef.set(val);
+      document.getElementById("targetEntry").value = "";
+    }
+
     function loadCoin(coin, title, basePrice) {
       if (timer) {
         clearInterval(timer);
         timer = null;
         document.getElementById("autoBtn").textContent = "自动波动";
       }
-      if (currentRef) {
-        currentRef.off();
-      }
+      if (currentRef) currentRef.off();
+      if (entryRef) entryRef.off();
 
       currentCoin = coin;
       currentBasePrice = basePrice;
+      currentEntryPrice = basePrice;
+      currentLatestPrice = basePrice;
+
       document.getElementById("displayTitle").textContent = title;
       document.getElementById("displayPrice").textContent = "加载中...";
+
+      // 监听当前商品的持仓成本价（未设置时默认使用初始基准价）
+      entryRef = db.ref("entry_" + coin);
+      entryRef.on("value", (snap) => {
+        const v = snap.val();
+        currentEntryPrice = (v !== null && v > 0) ? Number(v) : basePrice;
+        document.getElementById("entryPriceSub").textContent = "基准成本价: " + formatPrice(currentEntryPrice);
+        calculatePnl();
+      });
 
       currentRef = db.ref("candles_" + coin);
       currentRef.limitToLast(100).on("value", (snapshot) => {
@@ -294,10 +365,11 @@
 
     function updateHeaderStats() {
       if (allCandles.length === 0) return;
-      const first = allCandles[0].open;
       const last = allCandles[allCandles.length - 1];
-      const pct = (((last.close - first) / first) * 100).toFixed(2);
-      const isUp = last.close >= last.open;
+      currentLatestPrice = last.close;
+
+      const pct = (((last.close - currentEntryPrice) / currentEntryPrice) * 100).toFixed(2);
+      const isUp = last.close >= currentEntryPrice;
       const color = isUp ? "#089981" : "#f23645";
 
       const priceEl = document.getElementById("displayPrice");
@@ -306,6 +378,8 @@
       priceEl.style.color = color;
       changeEl.textContent = (pct >= 0 ? "+" : "") + pct + "%";
       changeEl.style.color = color;
+
+      calculatePnl();
     }
 
     function pushNewCandle(closePrice) {
