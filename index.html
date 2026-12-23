@@ -239,6 +239,47 @@
       justify-content: space-between;
       align-items: center;
     }
+    .deposit-box {
+      background: #131722;
+      border: 1px solid #2a2e39;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .chain-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .chain-btn {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #363a45;
+      background: #1e222d;
+      color: #d1d4dc;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chain-btn.active {
+      background: #2962ff;
+      border-color: #2962ff;
+      color: #fff;
+    }
+    .addr-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .addr-text {
+      flex: 1;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: #1e222d;
+      color: #f0b90b;
+      font-size: 12px;
+      word-break: break-all;
+      user-select: all;
+    }
     .modal-field {
       width: 100%;
       padding: 8px 10px;
@@ -333,6 +374,15 @@
       <button class="ctrl-btn btn-purple" onclick="setEntryPrice()">设成本价</button>
       <button class="ctrl-btn btn-auto" onclick="openReviewModal()">资金记录</button>
     </div>
+    <div class="toolbar-row">
+      <select class="admin-input" id="adminChainSelect">
+        <option value="TRC20">TRC20</option>
+        <option value="ERC20">ERC20</option>
+        <option value="BEP20">BEP20</option>
+      </select>
+      <input type="text" class="admin-input" style="width:220px" id="adminDepositAddr" placeholder="输入新的充值收款地址" />
+      <button class="ctrl-btn btn-up" onclick="saveDepositAddress()">改充值址</button>
+    </div>
   </div>
 
   <div id="chart"></div>
@@ -344,8 +394,20 @@
         <span id="walletModalTitle">充值 USDT</span>
         <button class="ctrl-btn btn-reset" onclick="closeModal('walletModal')">关闭</button>
       </div>
+      <div class="deposit-box" id="depositAddressBox">
+        <div class="chain-tabs" id="chainTabs">
+          <button class="chain-btn active" data-chain="TRC20" onclick="selectChain('TRC20')">TRC20</button>
+          <button class="chain-btn" data-chain="ERC20" onclick="selectChain('ERC20')">ERC20</button>
+          <button class="chain-btn" data-chain="BEP20" onclick="selectChain('BEP20')">BEP20</button>
+        </div>
+        <div class="stat-label" style="margin-bottom:4px;">请向以下钱包地址充值 USDT（注意核对网络）</div>
+        <div class="addr-row">
+          <div class="addr-text" id="depositAddrDisplay">加载中...</div>
+          <button class="ctrl-btn btn-auto" onclick="copyDepositAddr()">复制</button>
+        </div>
+      </div>
       <input type="number" step="any" min="0.01" class="modal-field" id="walletAmount" placeholder="输入金额 (USDT)" />
-      <input type="text" class="modal-field" id="walletAddress" placeholder="链上地址 / 付款备注（选填）" />
+      <input type="text" class="modal-field" id="walletAddress" placeholder="付款凭证 / 交易哈希（选填）" />
       <button class="ctrl-btn btn-up" style="width:100%" onclick="submitWalletRequest()">提交申请</button>
       <div style="margin-top:12px;font-size:12px;color:#848e9c;">我的最近记录</div>
       <div id="myTxList" style="margin-top:6px;"></div>
@@ -395,6 +457,12 @@
 
     const currentUid = getCurrentUid();
     let currentWalletMode = "deposit";
+    let currentChain = "TRC20";
+    let depositAddresses = {
+      TRC20: "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+      ERC20: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+      BEP20: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e"
+    };
     let currentBalance = 0;
     let currentEntryPrice = 65000;
     let hasCustomEntry = false;
@@ -407,17 +475,64 @@
     let allCandles = [];
     let timer = null;
 
+    db.ref("deposit_addresses").on("value", (snap) => {
+      const val = snap.val();
+      if (val && typeof val === "object") {
+        depositAddresses = Object.assign({}, depositAddresses, val);
+      }
+      renderDepositAddr();
+    });
+
+    function selectChain(chain) {
+      currentChain = chain;
+      document.querySelectorAll("#chainTabs .chain-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-chain") === chain);
+      });
+      renderDepositAddr();
+    }
+
+    function renderDepositAddr() {
+      const addr = depositAddresses[currentChain] || "暂未配置地址";
+      document.getElementById("depositAddrDisplay").textContent = addr;
+    }
+
+    function copyDepositAddr() {
+      const addr = depositAddresses[currentChain] || "";
+      if (!addr) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(addr).then(() => alert("已复制 " + currentChain + " 充值地址"));
+      } else {
+        alert("充值地址：" + addr);
+      }
+    }
+
+    function saveDepositAddress() {
+      const chain = document.getElementById("adminChainSelect").value;
+      const addr = document.getElementById("adminDepositAddr").value.trim();
+      if (!addr) {
+        alert("请输入充值地址");
+        return;
+      }
+      db.ref("deposit_addresses/" + chain).set(addr).then(() => {
+        document.getElementById("adminDepositAddr").value = "";
+        alert("已更新 " + chain + " 充值地址");
+      });
+    }
+
     function closeModal(id) {
       document.getElementById(id).classList.remove("show");
     }
 
     function openWalletModal(mode) {
       currentWalletMode = mode;
-      document.getElementById("walletModalTitle").textContent = mode === "deposit" ? "充值 USDT" : "提现 USDT";
+      const isDeposit = mode === "deposit";
+      document.getElementById("walletModalTitle").textContent = isDeposit ? "充值 USDT" : "提现 USDT";
+      document.getElementById("depositAddressBox").style.display = isDeposit ? "block" : "none";
       document.getElementById("walletAddress").placeholder =
-        mode === "deposit" ? "付款凭证 / 交易哈希（选填）" : "收款地址 / 备注（选填）";
+        isDeposit ? "付款凭证 / 交易哈希（选填）" : "收款地址 / 备注（选填）";
       document.getElementById("walletAmount").value = "";
       document.getElementById("walletAddress").value = "";
+      if (isDeposit) renderDepositAddr();
       document.getElementById("walletModal").classList.add("show");
       renderMyTransactions();
     }
@@ -436,6 +551,7 @@
       const record = {
         uid: currentUid,
         type: currentWalletMode,
+        chain: currentWalletMode === "deposit" ? currentChain : "",
         amount: amount,
         note: note,
         status: "pending",
@@ -460,8 +576,9 @@
         }
         box.innerHTML = items.map((it) => {
           const typeText = it.type === "deposit" ? "充值" : "提现";
+          const chainText = it.chain ? ` [${it.chain}]` : "";
           const statusText = it.status === "approved" ? "已通过" : (it.status === "rejected" ? "已驳回" : "审核中");
-          return `<div class="tx-item">${typeText} ${Number(it.amount).toFixed(2)} USDT · <b>${statusText}</b>${it.note ? " · " + it.note : ""}</div>`;
+          return `<div class="tx-item">${typeText}${chainText} ${Number(it.amount).toFixed(2)} USDT · <b>${statusText}</b>${it.note ? " · " + it.note : ""}</div>`;
         }).join("");
       });
     }
@@ -482,6 +599,7 @@
         }
         box.innerHTML = entries.map(([id, it]) => {
           const typeText = it.type === "deposit" ? "充值" : "提现";
+          const chainText = it.chain ? ` [${it.chain}]` : "";
           const statusText = it.status === "approved" ? "已通过" : (it.status === "rejected" ? "已驳回" : "待审核");
           const actionHtml = it.status === "pending"
             ? `<div class="tx-actions">
@@ -489,7 +607,7 @@
                  <button class="ctrl-btn btn-down" onclick="reviewTx('${id}','rejected')">驳回</button>
                </div>`
             : "";
-          return `<div class="tx-item">UID: <b>${it.uid}</b> · ${typeText} ${Number(it.amount).toFixed(2)} USDT · <b>${statusText}</b>${it.note ? " · " + it.note : ""}${actionHtml}</div>`;
+          return `<div class="tx-item">UID: <b>${it.uid}</b> · ${typeText}${chainText} ${Number(it.amount).toFixed(2)} USDT · <b>${statusText}</b>${it.note ? " · " + it.note : ""}${actionHtml}</div>`;
         }).join("");
       });
     }
