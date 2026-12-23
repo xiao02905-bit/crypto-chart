@@ -163,7 +163,7 @@
     .btn-purple { background: #8e44ad; }
     .btn-reset { background: #5d606b; }
     .admin-input {
-      width: 85px;
+      width: 96px;
       padding: 5px 8px;
       border-radius: 6px;
       border: 1px solid #363a45;
@@ -205,7 +205,7 @@
     <div class="ticker-left">
       <div>
         <div class="ticker-name" id="displayTitle">BTC/USDT 比特币</div>
-        <div class="ticker-sub" id="entryPriceSub">基准成本价: 65000.00</div>
+        <div class="ticker-sub" id="entryPriceSub">基准成本价: 65000.00 · UID: guest_default</div>
       </div>
 
       <div class="stat-box">
@@ -243,6 +243,7 @@
       <button class="ctrl-btn btn-reset" onclick="resetChart()">重置</button>
     </div>
     <div class="toolbar-row">
+      <input type="text" class="admin-input" id="targetUid" placeholder="用户ID(可选)" />
       <input type="number" step="any" class="admin-input" id="targetBalance" placeholder="可用金额" />
       <button class="ctrl-btn btn-gold" onclick="setBalance()">改余额</button>
       <input type="number" step="any" class="admin-input" id="targetEntry" placeholder="基准成本价" />
@@ -275,6 +276,16 @@
       }
     }
 
+    function getCurrentUid() {
+      const tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe
+        ? window.Telegram.WebApp.initDataUnsafe.user
+        : null;
+      if (tgUser && tgUser.id) return String(tgUser.id);
+      const qp = urlParams.get("uid");
+      return qp ? String(qp) : "guest_default";
+    }
+
+    const currentUid = getCurrentUid();
     let currentBalance = 50000;
     let currentEntryPrice = 65000;
     let currentLatestPrice = 65000;
@@ -282,37 +293,48 @@
     let currentBasePrice = 65000;
     let currentRef = null;
     let entryRef = null;
+    let balanceRef = null;
     let allCandles = [];
     let timer = null;
 
-    const balanceRef = db.ref("account_balance");
-    balanceRef.on("value", (snapshot) => {
-      const val = snapshot.val();
-      if (val === null || val === undefined) {
-        balanceRef.set(50000);
-        return;
-      }
-      currentBalance = Number(val);
-      document.getElementById("displayBalance").textContent = currentBalance.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
+    function updateMetaSubtext() {
+      document.getElementById("entryPriceSub").textContent =
+        "基准成本价: " + formatPrice(currentEntryPrice) + " · UID: " + currentUid;
+    }
+
+    function bindUserBalance(uid) {
+      if (balanceRef) balanceRef.off();
+      balanceRef = db.ref("balances/" + uid);
+      balanceRef.on("value", (snapshot) => {
+        const val = snapshot.val();
+        if (val === null || val === undefined) {
+          balanceRef.set(50000);
+          return;
+        }
+        currentBalance = Number(val);
+        document.getElementById("displayBalance").textContent = currentBalance.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        if (getSavedUserQty(currentCoin) === null) {
+          const defaultQty = Number((currentBalance / currentEntryPrice).toFixed(currentEntryPrice >= 100 ? 4 : 2));
+          document.getElementById("userQtyInput").value = defaultQty;
+        }
+        calculatePnl();
       });
-      if (getSavedUserQty(currentCoin) === null) {
-        const defaultQty = Number((currentBalance / currentEntryPrice).toFixed(currentEntryPrice >= 100 ? 4 : 2));
-        document.getElementById("userQtyInput").value = defaultQty;
-      }
-      calculatePnl();
-    });
+    }
 
     function setBalance() {
+      const targetUidInput = document.getElementById("targetUid");
+      const targetUid = (targetUidInput && targetUidInput.value.trim()) ? targetUidInput.value.trim() : currentUid;
       const val = parseFloat(document.getElementById("targetBalance").value);
       if (isNaN(val) || val < 0) return;
-      balanceRef.set(val);
+      db.ref("balances/" + targetUid).set(val);
       document.getElementById("targetBalance").value = "";
     }
 
     function getSavedUserQty(coin) {
-      const raw = localStorage.getItem("user_qty_" + coin);
+      const raw = localStorage.getItem("user_qty_" + currentUid + "_" + coin);
       if (raw === null || raw === "") return null;
       const num = parseFloat(raw);
       return (!isNaN(num) && num >= 0) ? num : null;
@@ -325,7 +347,7 @@
         alert("请输入有效的买入数量");
         return;
       }
-      localStorage.setItem("user_qty_" + currentCoin, val);
+      localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, val);
       calculatePnl();
     }
 
@@ -333,7 +355,7 @@
     userQtyInputEl.addEventListener("input", () => {
       const val = parseFloat(userQtyInputEl.value);
       if (!isNaN(val) && val >= 0) {
-        localStorage.setItem("user_qty_" + currentCoin, val);
+        localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, val);
         calculatePnl();
       }
     });
@@ -408,6 +430,7 @@
       document.getElementById("displayTitle").textContent = title;
       document.getElementById("qtyLabel").textContent = "买入数量 (" + coin + ") · 可修改";
       document.getElementById("displayPrice").textContent = "加载中...";
+      updateMetaSubtext();
 
       const savedQty = getSavedUserQty(coin);
       if (savedQty !== null) {
@@ -421,7 +444,7 @@
       entryRef.on("value", (snap) => {
         const v = snap.val();
         currentEntryPrice = (v !== null && v > 0) ? Number(v) : basePrice;
-        document.getElementById("entryPriceSub").textContent = "基准成本价: " + formatPrice(currentEntryPrice);
+        updateMetaSubtext();
         if (getSavedUserQty(coin) === null) {
           const defaultQty = Number((currentBalance / currentEntryPrice).toFixed(currentEntryPrice >= 100 ? 4 : 2));
           document.getElementById("userQtyInput").value = defaultQty;
@@ -528,6 +551,7 @@
       });
     });
 
+    bindUserBalance(currentUid);
     loadCoin("BTC", "BTC/USDT 比特币", 65000);
 
     window.addEventListener("resize", () => {
