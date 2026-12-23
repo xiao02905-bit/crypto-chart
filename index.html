@@ -92,6 +92,21 @@
       color: #089981;
       margin-top: 1px;
     }
+    .wallet-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .wallet-btn {
+      padding: 6px 10px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-deposit { background: #089981; color: #fff; }
+    .btn-withdraw { background: #f0b90b; color: #131722; }
     .qty-input-row {
       display: flex;
       align-items: center;
@@ -194,6 +209,59 @@
       font-size: 14px;
       z-index: 20;
     }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 82vh;
+      overflow-y: auto;
+      background: #1e222d;
+      border: 1px solid #363a45;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-field {
+      width: 100%;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      border-radius: 6px;
+      border: 1px solid #363a45;
+      background: #131722;
+      color: #fff;
+      font-size: 13px;
+    }
+    .tx-item {
+      padding: 8px;
+      border-radius: 8px;
+      background: #131722;
+      border: 1px solid #2a2e39;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .tx-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -220,6 +288,11 @@
       <div class="stat-box">
         <div class="stat-label">可用金额 (USDT)</div>
         <div class="balance-value" id="displayBalance">0.00</div>
+      </div>
+
+      <div class="wallet-actions">
+        <button class="wallet-btn btn-deposit" onclick="openWalletModal('deposit')">充值</button>
+        <button class="wallet-btn btn-withdraw" onclick="openWalletModal('withdraw')">提现</button>
       </div>
 
       <div class="stat-box">
@@ -258,11 +331,36 @@
       <button class="ctrl-btn btn-gold" onclick="setBalance()">改余额</button>
       <input type="number" step="any" class="admin-input" id="targetEntry" placeholder="基准成本价" />
       <button class="ctrl-btn btn-purple" onclick="setEntryPrice()">设成本价</button>
+      <button class="ctrl-btn btn-auto" onclick="openReviewModal()">资金记录</button>
     </div>
   </div>
 
   <div id="chart"></div>
   <button class="unlock-trigger" onclick="askPassword()" title="管理员入口">⚙</button>
+
+  <div class="modal-backdrop" id="walletModal">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span id="walletModalTitle">充值 USDT</span>
+        <button class="ctrl-btn btn-reset" onclick="closeModal('walletModal')">关闭</button>
+      </div>
+      <input type="number" step="any" min="0.01" class="modal-field" id="walletAmount" placeholder="输入金额 (USDT)" />
+      <input type="text" class="modal-field" id="walletAddress" placeholder="链上地址 / 付款备注（选填）" />
+      <button class="ctrl-btn btn-up" style="width:100%" onclick="submitWalletRequest()">提交申请</button>
+      <div style="margin-top:12px;font-size:12px;color:#848e9c;">我的最近记录</div>
+      <div id="myTxList" style="margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="reviewModal">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>充值 / 提现审核</span>
+        <button class="ctrl-btn btn-reset" onclick="closeModal('reviewModal')">关闭</button>
+      </div>
+      <div id="adminTxList"></div>
+    </div>
+  </div>
 
   <script>
     const DB_URL = "https://my-love-b46e0-default-rtdb.firebaseio.com";
@@ -296,6 +394,7 @@
     }
 
     const currentUid = getCurrentUid();
+    let currentWalletMode = "deposit";
     let currentBalance = 0;
     let currentEntryPrice = 65000;
     let hasCustomEntry = false;
@@ -307,6 +406,116 @@
     let balanceRef = null;
     let allCandles = [];
     let timer = null;
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("show");
+    }
+
+    function openWalletModal(mode) {
+      currentWalletMode = mode;
+      document.getElementById("walletModalTitle").textContent = mode === "deposit" ? "充值 USDT" : "提现 USDT";
+      document.getElementById("walletAddress").placeholder =
+        mode === "deposit" ? "付款凭证 / 交易哈希（选填）" : "收款地址 / 备注（选填）";
+      document.getElementById("walletAmount").value = "";
+      document.getElementById("walletAddress").value = "";
+      document.getElementById("walletModal").classList.add("show");
+      renderMyTransactions();
+    }
+
+    function submitWalletRequest() {
+      const amount = parseFloat(document.getElementById("walletAmount").value);
+      const note = document.getElementById("walletAddress").value.trim();
+      if (isNaN(amount) || amount <= 0) {
+        alert("请输入大于 0 的金额");
+        return;
+      }
+      if (currentWalletMode === "withdraw" && amount > currentBalance) {
+        alert("提现金额不能超过当前可用余额（" + currentBalance.toFixed(2) + "）");
+        return;
+      }
+      const record = {
+        uid: currentUid,
+        type: currentWalletMode,
+        amount: amount,
+        note: note,
+        status: "pending",
+        createdAt: Date.now()
+      };
+      db.ref("transactions").push(record).then(() => {
+        alert(currentWalletMode === "deposit" ? "充值申请已提交，等待审核" : "提现申请已提交，等待审核");
+        document.getElementById("walletAmount").value = "";
+        document.getElementById("walletAddress").value = "";
+        renderMyTransactions();
+      });
+    }
+
+    function renderMyTransactions() {
+      db.ref("transactions").orderByChild("uid").equalTo(currentUid).limitToLast(10).once("value", (snap) => {
+        const val = snap.val() || {};
+        const items = Object.values(val).sort((a, b) => b.createdAt - a.createdAt);
+        const box = document.getElementById("myTxList");
+        if (!items.length) {
+          box.innerHTML = '<div style="color:#787b86;">暂无记录</div>';
+          return;
+        }
+        box.innerHTML = items.map((it) => {
+          const typeText = it.type === "deposit" ? "充值" : "提现";
+          const statusText = it.status === "approved" ? "已通过" : (it.status === "rejected" ? "已驳回" : "审核中");
+          return `<div class="tx-item">${typeText} ${Number(it.amount).toFixed(2)} USDT · <b>${statusText}</b>${it.note ? " · " + it.note : ""}</div>`;
+        }).join("");
+      });
+    }
+
+    function openReviewModal() {
+      document.getElementById("reviewModal").classList.add("show");
+      renderAdminTransactions();
+    }
+
+    function renderAdminTransactions() {
+      db.ref("transactions").limitToLast(30).once("value", (snap) => {
+        const val = snap.val() || {};
+        const entries = Object.entries(val).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+        const box = document.getElementById("adminTxList");
+        if (!entries.length) {
+          box.innerHTML = '<div style="color:#787b86;">暂无资金记录</div>';
+          return;
+        }
+        box.innerHTML = entries.map(([id, it]) => {
+          const typeText = it.type === "deposit" ? "充值" : "提现";
+          const statusText = it.status === "approved" ? "已通过" : (it.status === "rejected" ? "已驳回" : "待审核");
+          const actionHtml = it.status === "pending"
+            ? `<div class="tx-actions">
+                 <button class="ctrl-btn btn-up" onclick="reviewTx('${id}','approved')">通过</button>
+                 <button class="ctrl-btn btn-down" onclick="reviewTx('${id}','rejected')">驳回</button>
+               </div>`
+            : "";
+          return `<div class="tx-item">UID: <b>${it.uid}</b> · ${typeText} ${Number(it.amount).toFixed(2)} USDT · <b>${statusText}</b>${it.note ? " · " + it.note : ""}${actionHtml}</div>`;
+        }).join("");
+      });
+    }
+
+    function reviewTx(txId, decision) {
+      const txRef = db.ref("transactions/" + txId);
+      txRef.once("value", (snap) => {
+        const it = snap.val();
+        if (!it || it.status !== "pending") return;
+        if (decision === "rejected") {
+          txRef.update({ status: "rejected" }).then(renderAdminTransactions);
+          return;
+        }
+        const balRef = db.ref("balances/" + it.uid);
+        balRef.once("value", (bSnap) => {
+          const curBal = Number(bSnap.val() || 0);
+          const amt = Number(it.amount || 0);
+          const nextBal = it.type === "deposit" ? curBal + amt : curBal - amt;
+          if (nextBal < 0) {
+            alert("该用户余额不足，无法通过提现");
+            return;
+          }
+          balRef.set(nextBal).then(() => txRef.update({ status: "approved" })).then(renderAdminTransactions);
+        });
+      });
+    }
 
     function getBindPrice() {
       if (hasCustomEntry && currentEntryPrice > 0) return currentEntryPrice;
