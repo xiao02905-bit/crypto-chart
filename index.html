@@ -248,6 +248,7 @@
     }
     .chain-tabs {
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
       margin-bottom: 8px;
     }
@@ -380,8 +381,9 @@
         <option value="TRC20">TRC20</option>
         <option value="ERC20">ERC20</option>
         <option value="BEP20">BEP20</option>
+        <option value="BINANCE">BINANCE</option>
       </select>
-      <input type="text" class="admin-input" style="width:220px" id="adminDepositAddr" placeholder="输入新的充值收款地址" />
+      <input type="text" class="admin-input" style="width:220px" id="adminDepositAddr" placeholder="输入新的充值地址或币安ID" />
       <button class="ctrl-btn btn-up" onclick="saveDepositAddress()">改充值址</button>
     </div>
   </div>
@@ -400,8 +402,9 @@
           <button class="chain-btn active" data-chain="TRC20" onclick="selectChain('TRC20')">TRC20</button>
           <button class="chain-btn" data-chain="ERC20" onclick="selectChain('ERC20')">ERC20</button>
           <button class="chain-btn" data-chain="BEP20" onclick="selectChain('BEP20')">BEP20</button>
+          <button class="chain-btn" data-chain="BINANCE" onclick="selectChain('BINANCE')">BINANCE</button>
         </div>
-        <div class="stat-label" style="margin-bottom:4px;">Send USDT to the wallet address below (verify network first)</div>
+        <div class="stat-label" id="depositHintText" style="margin-bottom:4px;">Send USDT to the wallet address below (verify network first)</div>
         <div class="addr-row">
           <div class="addr-text" id="depositAddrDisplay">Loading...</div>
           <button class="ctrl-btn btn-auto" onclick="copyDepositAddr()">Copy</button>
@@ -463,7 +466,8 @@
     let depositAddresses = {
       TRC20: "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
       ERC20: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
-      BEP20: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e"
+      BEP20: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+      BINANCE: "Binance Pay ID: 123456789"
     };
     let currentBalance = 0;
     let currentEntryPrice = 65000;
@@ -494,6 +498,12 @@
     }
 
     function renderDepositAddr() {
+      const hintEl = document.getElementById("depositHintText");
+      if (hintEl) {
+        hintEl.textContent = currentChain === "BINANCE"
+          ? "Transfer USDT via Binance Pay / Internal Transfer to the ID below"
+          : "Send USDT to the wallet address below (verify network first)";
+      }
       const addr = depositAddresses[currentChain] || "Not configured";
       document.getElementById("depositAddrDisplay").textContent = addr;
     }
@@ -502,9 +512,9 @@
       const addr = depositAddresses[currentChain] || "";
       if (!addr) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(addr).then(() => alert("Copied " + currentChain + " deposit address"));
+        navigator.clipboard.writeText(addr).then(() => alert("Copied " + currentChain + " deposit info"));
       } else {
-        alert("Deposit address: " + addr);
+        alert("Deposit info: " + addr);
       }
     }
 
@@ -531,7 +541,7 @@
       document.getElementById("walletModalTitle").textContent = isDeposit ? "Deposit USDT" : "Withdraw USDT";
       document.getElementById("depositAddressBox").style.display = isDeposit ? "block" : "none";
       document.getElementById("walletAddress").placeholder =
-        isDeposit ? "Tx hash / payment note (optional)" : "Receiving address / note (optional)";
+        isDeposit ? "Tx hash / Binance order ID (optional)" : "Receiving address / note (optional)";
       document.getElementById("walletAmount").value = "";
       document.getElementById("walletAddress").value = "";
       if (isDeposit) renderDepositAddr();
