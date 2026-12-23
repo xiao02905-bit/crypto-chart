@@ -223,9 +223,9 @@
       </div>
 
       <div class="stat-box">
-        <div class="stat-label" id="qtyLabel">买入数量 (BTC) · 余额/价格联动</div>
+        <div class="stat-label" id="qtyLabel">买入数量 (BTC) · 上限 0</div>
         <div class="qty-input-row">
-          <input type="number" step="any" min="0" class="user-qty-input" id="userQtyInput" placeholder="自动计算" />
+          <input type="number" step="any" min="0" max="0" class="user-qty-input" id="userQtyInput" placeholder="输入数量" />
           <button class="user-qty-btn" onclick="saveUserQty()">确定</button>
           <button class="user-qty-reset" onclick="resetAutoQty()" title="恢复按余额和价格自动计算">联动</button>
         </div>
@@ -314,7 +314,7 @@
       return currentBasePrice;
     }
 
-    function calcAutoQty() {
+    function getMaxBuyQty() {
       const bindPrice = getBindPrice();
       if (!bindPrice || bindPrice <= 0 || currentBalance <= 0) return 0;
       const decimals = bindPrice >= 100 ? 4 : 2;
@@ -335,12 +335,27 @@
       return (!isNaN(num) && num >= 0) ? num : null;
     }
 
-    function syncQtyAndPnl() {
+    function syncQtyAndPnl(notifyClamp) {
       const inputEl = document.getElementById("userQtyInput");
-      const savedQty = getSavedUserQty(currentCoin);
-      const activeQty = (savedQty !== null) ? savedQty : calcAutoQty();
+      const maxQty = getMaxBuyQty();
+      inputEl.max = String(maxQty);
+      document.getElementById("qtyLabel").textContent =
+        "买入数量 (" + currentCoin + ") · 上限 " + maxQty;
 
-      if (document.activeElement !== inputEl) {
+      let savedQty = getSavedUserQty(currentCoin);
+      let activeQty = (savedQty !== null) ? savedQty : maxQty;
+
+      if (activeQty > maxQty) {
+        activeQty = maxQty;
+        if (savedQty !== null) {
+          localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(maxQty));
+        }
+        if (notifyClamp) {
+          alert("买入数量不能超过当前余额可买最大值（" + maxQty + "）");
+        }
+      }
+
+      if (document.activeElement !== inputEl || notifyClamp) {
         inputEl.value = activeQty;
       }
 
@@ -379,7 +394,7 @@
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
         });
-        syncQtyAndPnl();
+        syncQtyAndPnl(false);
       });
     }
 
@@ -394,27 +409,38 @@
 
     function saveUserQty() {
       const inputEl = document.getElementById("userQtyInput");
-      const val = parseFloat(inputEl.value);
+      let val = parseFloat(inputEl.value);
       if (isNaN(val) || val < 0) {
         alert("请输入有效的买入数量");
         return;
       }
-      localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, val);
-      syncQtyAndPnl();
+      const maxQty = getMaxBuyQty();
+      if (val > maxQty) {
+        val = maxQty;
+        inputEl.value = String(maxQty);
+        alert("买入数量不能超过当前余额最高可买值（" + maxQty + "）");
+      }
+      localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(val));
+      syncQtyAndPnl(false);
     }
 
     function resetAutoQty() {
       localStorage.removeItem("user_qty_" + currentUid + "_" + currentCoin);
-      syncQtyAndPnl();
+      syncQtyAndPnl(false);
     }
 
     const userQtyInputEl = document.getElementById("userQtyInput");
     userQtyInputEl.addEventListener("input", () => {
-      const val = parseFloat(userQtyInputEl.value);
-      if (!isNaN(val) && val >= 0) {
-        localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, val);
-        syncQtyAndPnl();
+      let val = parseFloat(userQtyInputEl.value);
+      if (isNaN(val)) return;
+      if (val < 0) val = 0;
+      const maxQty = getMaxBuyQty();
+      if (val > maxQty) {
+        val = maxQty;
+        userQtyInputEl.value = String(maxQty);
       }
+      localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(val));
+      syncQtyAndPnl(false);
     });
     userQtyInputEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter") saveUserQty();
@@ -462,10 +488,9 @@
       currentLatestPrice = basePrice;
 
       document.getElementById("displayTitle").textContent = title;
-      document.getElementById("qtyLabel").textContent = "买入数量 (" + coin + ") · 余额/价格联动";
       document.getElementById("displayPrice").textContent = "加载中...";
       updateMetaSubtext();
-      syncQtyAndPnl();
+      syncQtyAndPnl(false);
 
       entryRef = db.ref("entry_" + coin);
       entryRef.on("value", (snap) => {
@@ -512,7 +537,7 @@
       changeEl.style.color = color;
 
       updateMetaSubtext();
-      syncQtyAndPnl();
+      syncQtyAndPnl(false);
     }
 
     function pushNewCandle(closePrice) {
