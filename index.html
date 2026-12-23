@@ -6,6 +6,9 @@
   <title>实时数字货币行情</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <!-- 引入 Firebase 兼容版 SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -41,6 +44,7 @@
     .btn-up { background: #089981; }
     .btn-down { background: #f23645; }
     .btn-auto { background: #2962ff; }
+    .btn-reset { background: #5d606b; }
     input {
       width: 90px;
       padding: 6px 8px;
@@ -74,14 +78,21 @@
     <input type="number" id="targetPrice" placeholder="指定价格" />
     <button class="btn-auto" onclick="setExactPrice()">设定</button>
     <button class="btn-auto" id="autoBtn" onclick="toggleAuto()">▶ 自动波动</button>
+    <button class="btn-reset" onclick="resetChart()">重置初始</button>
   </div>
 
   <div id="chart"></div>
   <button class="unlock-trigger" onclick="askPassword()" title="管理员入口">⚙</button>
 
   <script>
-    // ====== 管理员密钥设置（可自行修改引号内的密码） ======
+    // ====== 1. 已填入你的 Firebase Realtime Database 地址 ======
+    const DB_URL = "https://my-love-b46e0-default-rtdb.firebaseio.com";
+    // ====== 2. 管理员密钥设置（可自行修改引号内的密码） ======
     const ADMIN_KEY = "8888";
+
+    firebase.initializeApp({ databaseURL: DB_URL });
+    const db = firebase.database();
+    const candlesRef = db.ref("btc_candles");
 
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
@@ -116,40 +127,58 @@
       borderVisible: false, wickUpColor: '#089981', wickDownColor: '#f23645'
     });
 
-    let currentTime = Math.floor(Date.now() / 1000) - 30 * 60;
-    let lastClose = 65000;
-    const initialData = [];
+    let allCandles = [];
 
-    for (let i = 0; i < 30; i++) {
-      const open = lastClose;
-      const close = Number((open * (1 + (Math.random() - 0.5) * 0.01)).toFixed(2));
-      const high = Math.max(open, close) + Math.random() * 100;
-      const low = Math.min(open, close) - Math.random() * 100;
-      initialData.push({ time: currentTime, open, high, low, close });
-      lastClose = close;
-      currentTime += 60;
+    // 实时监听 Firebase 数据库变化（全员秒级同步）
+    candlesRef.limitToLast(100).on("value", (snapshot) => {
+      const val = snapshot.val();
+      if (!val) {
+        resetChart();
+        return;
+      }
+      allCandles = Object.values(val).sort((a, b) => a.time - b.time);
+      candleSeries.setData(allCandles);
+    });
+
+    function pushNewCandle(closePrice) {
+      const last = allCandles[allCandles.length - 1];
+      const open = last ? last.close : 65000;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const time = (last && nowSec <= last.time) ? last.time + 1 : nowSec;
+      const high = Number((Math.max(open, closePrice) * 1.001).toFixed(2));
+      const low = Number((Math.min(open, closePrice) * 0.999).toFixed(2));
+
+      candlesRef.push({ time, open, high, low, close: closePrice });
     }
-    candleSeries.setData(initialData);
 
     function movePrice(pct) {
-      const open = lastClose;
-      const close = Number((open * (1 + pct)).toFixed(2));
-      const high = Number((Math.max(open, close) * 1.002).toFixed(2));
-      const low = Number((Math.min(open, close) * 0.998).toFixed(2));
-      candleSeries.update({ time: currentTime, open, high, low, close });
-      lastClose = close;
-      currentTime += 60;
+      if (allCandles.length === 0) return;
+      const lastClose = allCandles[allCandles.length - 1].close;
+      const nextClose = Number((lastClose * (1 + pct)).toFixed(2));
+      pushNewCandle(nextClose);
     }
 
     function setExactPrice() {
       const val = parseFloat(document.getElementById('targetPrice').value);
       if (isNaN(val) || val <= 0) return;
-      const open = lastClose;
-      const high = Math.max(open, val);
-      const low = Math.min(open, val);
-      candleSeries.update({ time: currentTime, open, high, low, close: val });
-      lastClose = val;
-      currentTime += 60;
+      pushNewCandle(val);
+      document.getElementById('targetPrice').value = "";
+    }
+
+    function resetChart() {
+      let currentTime = Math.floor(Date.now() / 1000) - 30 * 60;
+      let lastClose = 65000;
+      const initObj = {};
+      for (let i = 0; i < 30; i++) {
+        const open = lastClose;
+        const close = Number((open * (1 + (Math.random() - 0.5) * 0.01)).toFixed(2));
+        const high = Number((Math.max(open, close) + Math.random() * 80).toFixed(2));
+        const low = Number((Math.min(open, close) - Math.random() * 80).toFixed(2));
+        initObj["init_" + i] = { time: currentTime, open, high, low, close };
+        lastClose = close;
+        currentTime += 60;
+      }
+      candlesRef.set(initObj);
     }
 
     let timer = null;
@@ -162,8 +191,8 @@
       } else {
         btn.textContent = '⏸ 停止波动';
         timer = setInterval(() => {
-          movePrice((Math.random() - 0.49) * 0.015);
-        }, 1000);
+          movePrice((Math.random() - 0.49) * 0.012);
+        }, 1500);
       }
     }
 
