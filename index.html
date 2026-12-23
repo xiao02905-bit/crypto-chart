@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>实时数字货币行情</title>
+  <title>实时数字货币与商品行情</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -129,7 +129,13 @@
     <button class="symbol-btn active" data-coin="BTC" data-title="BTC/USDT 比特币" data-base="65000">BTC/USDT</button>
     <button class="symbol-btn" data-coin="ETH" data-title="ETH/USDT 以太坊" data-base="3200">ETH/USDT</button>
     <button class="symbol-btn" data-coin="SOL" data-title="SOL/USDT 索拉纳" data-base="150">SOL/USDT</button>
+    <button class="symbol-btn" data-coin="BNB" data-title="BNB/USDT 币安币" data-base="600">BNB/USDT</button>
+    <button class="symbol-btn" data-coin="TON" data-title="TON/USDT 顿币" data-base="5.5">TON/USDT</button>
+    <button class="symbol-btn" data-coin="DOGE" data-title="DOGE/USDT 狗狗币" data-base="0.16">DOGE/USDT</button>
+    <button class="symbol-btn" data-coin="XRP" data-title="XRP/USDT 瑞波币" data-base="1.4">XRP/USDT</button>
     <button class="symbol-btn" data-coin="GOLD" data-title="XAU/USD 现货黄金" data-base="2650">现货黄金</button>
+    <button class="symbol-btn" data-coin="SILVER" data-title="XAG/USD 现货白银" data-base="31">现货白银</button>
+    <button class="symbol-btn" data-coin="OIL" data-title="WTI 原油期货" data-base="72">原油</button>
   </div>
 
   <div class="ticker-header">
@@ -144,11 +150,11 @@
   </div>
 
   <div class="toolbar" id="adminToolbar">
-    <button class="ctrl-btn btn-up" onclick="movePrice(0.02)">📈 拉升 +2%</button>
-    <button class="ctrl-btn btn-down" onclick="movePrice(-0.02)">📉 下跌 -2%</button>
-    <input type="number" id="targetPrice" placeholder="指定价格" />
+    <button class="ctrl-btn btn-up" onclick="movePrice(0.02)">拉升 +2%</button>
+    <button class="ctrl-btn btn-down" onclick="movePrice(-0.02)">下跌 -2%</button>
+    <input type="number" step="any" id="targetPrice" placeholder="指定价格" />
     <button class="ctrl-btn btn-auto" onclick="setExactPrice()">设定</button>
-    <button class="ctrl-btn btn-auto" id="autoBtn" onclick="toggleAuto()">▶ 自动波动</button>
+    <button class="ctrl-btn btn-auto" id="autoBtn" onclick="toggleAuto()">自动波动</button>
     <button class="ctrl-btn btn-reset" onclick="resetChart()">重置</button>
   </div>
 
@@ -177,15 +183,18 @@
       }
     }
 
-    const chart = LightweightCharts.createChart(document.getElementById('chart'), {
-      layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
-      grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
+    const chart = LightweightCharts.createChart(document.getElementById("chart"), {
+      layout: { background: { color: "#131722" }, textColor: "#d1d4dc" },
+      grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
       timeScale: { timeVisible: true, secondsVisible: true }
     });
 
     const candleSeries = chart.addCandlestickSeries({
-      upColor: '#089981', downColor: '#f23645',
-      borderVisible: false, wickUpColor: '#089981', wickDownColor: '#f23645'
+      upColor: "#089981",
+      downColor: "#f23645",
+      borderVisible: false,
+      wickUpColor: "#089981",
+      wickDownColor: "#f23645"
     });
 
     let currentCoin = "BTC";
@@ -194,9 +203,21 @@
     let allCandles = [];
     let timer = null;
 
+    function formatPrice(val) {
+      if (val < 1) return val.toFixed(4);
+      if (val < 100) return val.toFixed(2);
+      return val.toFixed(2);
+    }
+
     function loadCoin(coin, title, basePrice) {
-      if (timer) { clearInterval(timer); timer = null; document.getElementById('autoBtn').textContent = '▶ 自动波动'; }
-      if (currentRef) { currentRef.off(); }
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        document.getElementById("autoBtn").textContent = "自动波动";
+      }
+      if (currentRef) {
+        currentRef.off();
+      }
 
       currentCoin = coin;
       currentBasePrice = basePrice;
@@ -226,7 +247,7 @@
 
       const priceEl = document.getElementById("displayPrice");
       const changeEl = document.getElementById("displayChange");
-      priceEl.textContent = last.close.toFixed(2);
+      priceEl.textContent = formatPrice(last.close);
       priceEl.style.color = color;
       changeEl.textContent = (pct >= 0 ? "+" : "") + pct + "%";
       changeEl.style.color = color;
@@ -237,33 +258,35 @@
       const open = last ? last.close : currentBasePrice;
       const nowSec = Math.floor(Date.now() / 1000);
       const time = (last && nowSec <= last.time) ? last.time + 1 : nowSec;
-      const high = Number((Math.max(open, closePrice) * 1.001).toFixed(2));
-      const low = Number((Math.min(open, closePrice) * 0.999).toFixed(2));
+      const high = Number((Math.max(open, closePrice) * 1.001).toFixed(4));
+      const low = Number((Math.min(open, closePrice) * 0.999).toFixed(4));
       currentRef.push({ time, open, high, low, close: closePrice });
     }
 
     function movePrice(pct) {
       if (allCandles.length === 0) return;
       const lastClose = allCandles[allCandles.length - 1].close;
-      pushNewCandle(Number((lastClose * (1 + pct)).toFixed(2)));
+      const nextClose = Number((lastClose * (1 + pct)).toFixed(lastClose < 1 ? 4 : 2));
+      pushNewCandle(nextClose);
     }
 
     function setExactPrice() {
-      const val = parseFloat(document.getElementById('targetPrice').value);
+      const val = parseFloat(document.getElementById("targetPrice").value);
       if (isNaN(val) || val <= 0) return;
       pushNewCandle(val);
-      document.getElementById('targetPrice').value = "";
+      document.getElementById("targetPrice").value = "";
     }
 
     function resetChart() {
       let currentTime = Math.floor(Date.now() / 1000) - 30 * 60;
       let lastClose = currentBasePrice;
       const initObj = {};
+      const decimals = currentBasePrice < 1 ? 4 : 2;
       for (let i = 0; i < 30; i++) {
         const open = lastClose;
-        const close = Number((open * (1 + (Math.random() - 0.5) * 0.01)).toFixed(2));
-        const high = Number((Math.max(open, close) * 1.002).toFixed(2));
-        const low = Number((Math.min(open, close) * 0.998).toFixed(2));
+        const close = Number((open * (1 + (Math.random() - 0.5) * 0.01)).toFixed(decimals));
+        const high = Number((Math.max(open, close) * 1.002).toFixed(decimals));
+        const low = Number((Math.min(open, close) * 0.998).toFixed(decimals));
         initObj["init_" + i] = { time: currentTime, open, high, low, close };
         lastClose = close;
         currentTime += 60;
@@ -272,13 +295,13 @@
     }
 
     function toggleAuto() {
-      const btn = document.getElementById('autoBtn');
+      const btn = document.getElementById("autoBtn");
       if (timer) {
         clearInterval(timer);
         timer = null;
-        btn.textContent = '▶ 自动波动';
+        btn.textContent = "自动波动";
       } else {
-        btn.textContent = '⏸ 停止波动';
+        btn.textContent = "停止波动";
         timer = setInterval(() => {
           movePrice((Math.random() - 0.49) * 0.012);
         }, 1500);
@@ -287,7 +310,7 @@
 
     document.querySelectorAll(".symbol-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".symbol-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".symbol-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         loadCoin(
           btn.getAttribute("data-coin"),
@@ -299,8 +322,11 @@
 
     loadCoin("BTC", "BTC/USDT 比特币", 65000);
 
-    window.addEventListener('resize', () => {
-      chart.resize(document.getElementById('chart').clientWidth, document.getElementById('chart').clientHeight);
+    window.addEventListener("resize", () => {
+      chart.resize(
+        document.getElementById("chart").clientWidth,
+        document.getElementById("chart").clientHeight
+      );
     });
   </script>
 </body>
