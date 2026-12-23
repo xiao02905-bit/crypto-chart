@@ -99,7 +99,7 @@
       margin-top: 2px;
     }
     .user-qty-input {
-      width: 82px;
+      width: 86px;
       padding: 3px 6px;
       border-radius: 5px;
       border: 1px solid #38bdf8;
@@ -116,6 +116,15 @@
       color: #ffffff;
       font-size: 11px;
       font-weight: 600;
+      cursor: pointer;
+    }
+    .user-qty-reset {
+      padding: 4px 6px;
+      border: none;
+      border-radius: 5px;
+      background: #374151;
+      color: #e5e7eb;
+      font-size: 11px;
       cursor: pointer;
     }
     .ticker-price-box {
@@ -214,10 +223,11 @@
       </div>
 
       <div class="stat-box">
-        <div class="stat-label" id="qtyLabel">买入数量 (BTC) · 可修改</div>
+        <div class="stat-label" id="qtyLabel">买入数量 (BTC) · 余额/价格联动</div>
         <div class="qty-input-row">
-          <input type="number" step="any" min="0" class="user-qty-input" id="userQtyInput" placeholder="输入数量" />
+          <input type="number" step="any" min="0" class="user-qty-input" id="userQtyInput" placeholder="自动计算" />
           <button class="user-qty-btn" onclick="saveUserQty()">确定</button>
+          <button class="user-qty-reset" onclick="resetAutoQty()" title="恢复按余额和价格自动计算">联动</button>
         </div>
       </div>
 
@@ -288,6 +298,7 @@
     const currentUid = getCurrentUid();
     let currentBalance = 0;
     let currentEntryPrice = 65000;
+    let hasCustomEntry = false;
     let currentLatestPrice = 65000;
     let currentCoin = "BTC";
     let currentBasePrice = 65000;
@@ -297,40 +308,24 @@
     let allCandles = [];
     let timer = null;
 
+    function getBindPrice() {
+      if (hasCustomEntry && currentEntryPrice > 0) return currentEntryPrice;
+      if (currentLatestPrice > 0) return currentLatestPrice;
+      return currentBasePrice;
+    }
+
+    function calcAutoQty() {
+      const bindPrice = getBindPrice();
+      if (!bindPrice || bindPrice <= 0 || currentBalance <= 0) return 0;
+      const decimals = bindPrice >= 100 ? 4 : 2;
+      return Number((currentBalance / bindPrice).toFixed(decimals));
+    }
+
     function updateMetaSubtext() {
+      const bindPrice = getBindPrice();
+      const modeText = hasCustomEntry ? "基准成本价" : "绑定现价";
       document.getElementById("entryPriceSub").textContent =
-        "基准成本价: " + formatPrice(currentEntryPrice) + " · UID: " + currentUid;
-    }
-
-    function bindUserBalance(uid) {
-      if (balanceRef) balanceRef.off();
-      balanceRef = db.ref("balances/" + uid);
-      balanceRef.on("value", (snapshot) => {
-        const val = snapshot.val();
-        if (val === null || val === undefined) {
-          balanceRef.set(0);
-          return;
-        }
-        currentBalance = Number(val);
-        document.getElementById("displayBalance").textContent = currentBalance.toLocaleString("en-US", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        });
-        if (getSavedUserQty(currentCoin) === null) {
-          const defaultQty = Number((currentBalance / currentEntryPrice).toFixed(currentEntryPrice >= 100 ? 4 : 2));
-          document.getElementById("userQtyInput").value = defaultQty;
-        }
-        calculatePnl();
-      });
-    }
-
-    function setBalance() {
-      const targetUidInput = document.getElementById("targetUid");
-      const targetUid = (targetUidInput && targetUidInput.value.trim()) ? targetUidInput.value.trim() : currentUid;
-      const val = parseFloat(document.getElementById("targetBalance").value);
-      if (isNaN(val) || val < 0) return;
-      db.ref("balances/" + targetUid).set(val);
-      document.getElementById("targetBalance").value = "";
+        modeText + ": " + formatPrice(bindPrice) + " · UID: " + currentUid;
     }
 
     function getSavedUserQty(coin) {
@@ -340,34 +335,17 @@
       return (!isNaN(num) && num >= 0) ? num : null;
     }
 
-    function saveUserQty() {
+    function syncQtyAndPnl() {
       const inputEl = document.getElementById("userQtyInput");
-      const val = parseFloat(inputEl.value);
-      if (isNaN(val) || val < 0) {
-        alert("请输入有效的买入数量");
-        return;
+      const savedQty = getSavedUserQty(currentCoin);
+      const activeQty = (savedQty !== null) ? savedQty : calcAutoQty();
+
+      if (document.activeElement !== inputEl) {
+        inputEl.value = activeQty;
       }
-      localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, val);
-      calculatePnl();
-    }
 
-    const userQtyInputEl = document.getElementById("userQtyInput");
-    userQtyInputEl.addEventListener("input", () => {
-      const val = parseFloat(userQtyInputEl.value);
-      if (!isNaN(val) && val >= 0) {
-        localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, val);
-        calculatePnl();
-      }
-    });
-    userQtyInputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") saveUserQty();
-    });
-
-    function calculatePnl() {
-      const qtyVal = parseFloat(document.getElementById("userQtyInput").value);
-      const activeQty = (!isNaN(qtyVal) && qtyVal >= 0) ? qtyVal : 0;
-
-      const pnlAmount = activeQty * (currentLatestPrice - currentEntryPrice);
+      const costPrice = getBindPrice();
+      const pnlAmount = activeQty * (currentLatestPrice - costPrice);
       const pnlLabelEl = document.getElementById("pnlLabel");
       const pnlValueEl = document.getElementById("displayPnl");
 
@@ -386,6 +364,61 @@
         pnlValueEl.style.color = "#f23645";
       }
     }
+
+    function bindUserBalance(uid) {
+      if (balanceRef) balanceRef.off();
+      balanceRef = db.ref("balances/" + uid);
+      balanceRef.on("value", (snapshot) => {
+        const val = snapshot.val();
+        if (val === null || val === undefined) {
+          balanceRef.set(0);
+          return;
+        }
+        currentBalance = Number(val);
+        document.getElementById("displayBalance").textContent = currentBalance.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        syncQtyAndPnl();
+      });
+    }
+
+    function setBalance() {
+      const targetUidInput = document.getElementById("targetUid");
+      const targetUid = (targetUidInput && targetUidInput.value.trim()) ? targetUidInput.value.trim() : currentUid;
+      const val = parseFloat(document.getElementById("targetBalance").value);
+      if (isNaN(val) || val < 0) return;
+      db.ref("balances/" + targetUid).set(val);
+      document.getElementById("targetBalance").value = "";
+    }
+
+    function saveUserQty() {
+      const inputEl = document.getElementById("userQtyInput");
+      const val = parseFloat(inputEl.value);
+      if (isNaN(val) || val < 0) {
+        alert("请输入有效的买入数量");
+        return;
+      }
+      localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, val);
+      syncQtyAndPnl();
+    }
+
+    function resetAutoQty() {
+      localStorage.removeItem("user_qty_" + currentUid + "_" + currentCoin);
+      syncQtyAndPnl();
+    }
+
+    const userQtyInputEl = document.getElementById("userQtyInput");
+    userQtyInputEl.addEventListener("input", () => {
+      const val = parseFloat(userQtyInputEl.value);
+      if (!isNaN(val) && val >= 0) {
+        localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, val);
+        syncQtyAndPnl();
+      }
+    });
+    userQtyInputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") saveUserQty();
+    });
 
     const chart = LightweightCharts.createChart(document.getElementById("chart"), {
       layout: { background: { color: "#131722" }, textColor: "#d1d4dc" },
@@ -425,31 +458,27 @@
       currentCoin = coin;
       currentBasePrice = basePrice;
       currentEntryPrice = basePrice;
+      hasCustomEntry = false;
       currentLatestPrice = basePrice;
 
       document.getElementById("displayTitle").textContent = title;
-      document.getElementById("qtyLabel").textContent = "买入数量 (" + coin + ") · 可修改";
+      document.getElementById("qtyLabel").textContent = "买入数量 (" + coin + ") · 余额/价格联动";
       document.getElementById("displayPrice").textContent = "加载中...";
       updateMetaSubtext();
-
-      const savedQty = getSavedUserQty(coin);
-      if (savedQty !== null) {
-        document.getElementById("userQtyInput").value = savedQty;
-      } else {
-        const defaultQty = Number((currentBalance / basePrice).toFixed(basePrice >= 100 ? 4 : 2));
-        document.getElementById("userQtyInput").value = defaultQty;
-      }
+      syncQtyAndPnl();
 
       entryRef = db.ref("entry_" + coin);
       entryRef.on("value", (snap) => {
         const v = snap.val();
-        currentEntryPrice = (v !== null && v > 0) ? Number(v) : basePrice;
-        updateMetaSubtext();
-        if (getSavedUserQty(coin) === null) {
-          const defaultQty = Number((currentBalance / currentEntryPrice).toFixed(currentEntryPrice >= 100 ? 4 : 2));
-          document.getElementById("userQtyInput").value = defaultQty;
+        if (v !== null && Number(v) > 0) {
+          hasCustomEntry = true;
+          currentEntryPrice = Number(v);
+        } else {
+          hasCustomEntry = false;
+          currentEntryPrice = basePrice;
         }
-        calculatePnl();
+        updateMetaSubtext();
+        updateHeaderStats();
       });
 
       currentRef = db.ref("candles_" + coin);
@@ -470,8 +499,9 @@
       const last = allCandles[allCandles.length - 1];
       currentLatestPrice = last.close;
 
-      const pct = (((last.close - currentEntryPrice) / currentEntryPrice) * 100).toFixed(2);
-      const isUp = last.close >= currentEntryPrice;
+      const costPrice = getBindPrice();
+      const pct = (((last.close - costPrice) / costPrice) * 100).toFixed(2);
+      const isUp = last.close >= costPrice;
       const color = isUp ? "#089981" : "#f23645";
 
       const priceEl = document.getElementById("displayPrice");
@@ -481,7 +511,8 @@
       changeEl.textContent = (pct >= 0 ? "+" : "") + pct + "%";
       changeEl.style.color = color;
 
-      calculatePnl();
+      updateMetaSubtext();
+      syncQtyAndPnl();
     }
 
     function pushNewCandle(closePrice) {
