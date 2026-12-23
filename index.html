@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>自定义可控行情图表</title>
+  <title>实时数字货币行情</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
@@ -16,15 +16,18 @@
       flex-direction: column;
       height: 100vh;
       overflow: hidden;
+      position: relative;
     }
+    /* 默认隐藏控制面板 */
     .toolbar {
-      display: flex;
+      display: none;
       flex-wrap: wrap;
       gap: 6px;
       padding: 8px;
       background: #1e222d;
       border-bottom: 1px solid #2a2e39;
       align-items: center;
+      z-index: 10;
     }
     button {
       padding: 6px 12px;
@@ -48,22 +51,58 @@
       font-size: 13px;
     }
     #chart { flex: 1; width: 100%; }
+    /* 右下角极暗的密码解锁触发点 */
+    .unlock-trigger {
+      position: fixed;
+      right: 10px;
+      bottom: 34px;
+      width: 24px;
+      height: 24px;
+      opacity: 0.15;
+      background: transparent;
+      color: #d1d4dc;
+      font-size: 14px;
+      z-index: 20;
+      padding: 0;
+    }
   </style>
 </head>
 <body>
-  <div class="toolbar">
+  <div class="toolbar" id="adminToolbar">
     <button class="btn-up" onclick="movePrice(0.02)">📈 拉升 +2%</button>
     <button class="btn-down" onclick="movePrice(-0.02)">📉 下跌 -2%</button>
     <input type="number" id="targetPrice" placeholder="指定价格" />
     <button class="btn-auto" onclick="setExactPrice()">设定</button>
     <button class="btn-auto" id="autoBtn" onclick="toggleAuto()">▶ 自动波动</button>
   </div>
+
   <div id="chart"></div>
+  <button class="unlock-trigger" onclick="askPassword()" title="管理员入口">⚙</button>
 
   <script>
+    // ====== 管理员密钥设置（可自行修改引号内的密码） ======
+    const ADMIN_KEY = "8888";
+
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
+    }
+
+    // 检查 URL 参数是否包含 ?admin=8888
+    function checkAdminAccess() {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get("admin") === ADMIN_KEY) {
+        document.getElementById("adminToolbar").style.display = "flex";
+      }
+    }
+    checkAdminAccess();
+
+    // 点击右下角暗钮输入密码解锁
+    function askPassword() {
+      const pwd = prompt("请输入管理员密码：");
+      if (pwd === ADMIN_KEY) {
+        document.getElementById("adminToolbar").style.display = "flex";
+      }
     }
 
     const chart = LightweightCharts.createChart(document.getElementById('chart'), {
@@ -77,7 +116,6 @@
       borderVisible: false, wickUpColor: '#089981', wickDownColor: '#f23645'
     });
 
-    // 初始模拟数据
     let currentTime = Math.floor(Date.now() / 1000) - 30 * 60;
     let lastClose = 65000;
     const initialData = [];
@@ -93,7 +131,6 @@
     }
     candleSeries.setData(initialData);
 
-    // 手动控制涨跌
     function movePrice(pct) {
       const open = lastClose;
       const close = Number((open * (1 + pct)).toFixed(2));
@@ -104,7 +141,6 @@
       currentTime += 60;
     }
 
-    // 设定指定目标价格
     function setExactPrice() {
       const val = parseFloat(document.getElementById('targetPrice').value);
       if (isNaN(val) || val <= 0) return;
@@ -116,7 +152,6 @@
       currentTime += 60;
     }
 
-    // 自动随机跳动开关
     let timer = null;
     function toggleAuto() {
       const btn = document.getElementById('autoBtn');
