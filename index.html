@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>实时数字货币与商品行情</title>
+  <title>Live Crypto & Commodity Market</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -307,46 +307,46 @@
 </head>
 <body>
   <div class="symbol-bar" id="symbolBar">
-    <button class="symbol-btn active" data-coin="BTC" data-title="BTC/USDT 比特币" data-base="65000">BTC/USDT</button>
-    <button class="symbol-btn" data-coin="ETH" data-title="ETH/USDT 以太坊" data-base="3200">ETH/USDT</button>
-    <button class="symbol-btn" data-coin="SOL" data-title="SOL/USDT 索拉纳" data-base="150">SOL/USDT</button>
-    <button class="symbol-btn" data-coin="BNB" data-title="BNB/USDT 币安币" data-base="600">BNB/USDT</button>
-    <button class="symbol-btn" data-coin="TON" data-title="TON/USDT 顿币" data-base="5.5">TON/USDT</button>
-    <button class="symbol-btn" data-coin="DOGE" data-title="DOGE/USDT 狗狗币" data-base="0.16">DOGE/USDT</button>
-    <button class="symbol-btn" data-coin="XRP" data-title="XRP/USDT 瑞波币" data-base="1.4">XRP/USDT</button>
-    <button class="symbol-btn" data-coin="GOLD" data-title="XAU/USD 现货黄金" data-base="2650">现货黄金</button>
-    <button class="symbol-btn" data-coin="SILVER" data-title="XAG/USD 现货白银" data-base="31">现货白银</button>
-    <button class="symbol-btn" data-coin="OIL" data-title="WTI 原油期货" data-base="72">原油</button>
+    <button class="symbol-btn active" data-coin="BTC" data-title="BTC/USDT Bitcoin" data-base="65000">BTC/USDT</button>
+    <button class="symbol-btn" data-coin="ETH" data-title="ETH/USDT Ethereum" data-base="3200">ETH/USDT</button>
+    <button class="symbol-btn" data-coin="SOL" data-title="SOL/USDT Solana" data-base="150">SOL/USDT</button>
+    <button class="symbol-btn" data-coin="BNB" data-title="BNB/USDT BNB" data-base="600">BNB/USDT</button>
+    <button class="symbol-btn" data-coin="TON" data-title="TON/USDT Toncoin" data-base="5.5">TON/USDT</button>
+    <button class="symbol-btn" data-coin="DOGE" data-title="DOGE/USDT Dogecoin" data-base="0.16">DOGE/USDT</button>
+    <button class="symbol-btn" data-coin="XRP" data-title="XRP/USDT Ripple" data-base="1.4">XRP/USDT</button>
+    <button class="symbol-btn" data-coin="GOLD" data-title="XAU/USD Spot Gold" data-base="2650">Gold</button>
+    <button class="symbol-btn" data-coin="SILVER" data-title="XAG/USD Spot Silver" data-base="31">Silver</button>
+    <button class="symbol-btn" data-coin="OIL" data-title="WTI Crude Oil" data-base="72">Oil</button>
   </div>
 
   <div class="ticker-header">
     <div class="ticker-left">
       <div>
-        <div class="ticker-name" id="displayTitle">BTC/USDT 比特币</div>
-        <div class="ticker-sub" id="entryPriceSub">基准成本价: 65000.00 · UID: guest_default</div>
+        <div class="ticker-name" id="displayTitle">BTC/USDT Bitcoin</div>
+        <div class="ticker-sub" id="entryPriceSub">Entry Price: 65000.00 · UID: guest_default</div>
       </div>
 
       <div class="stat-box">
-        <div class="stat-label">可用金额 (USDT)</div>
+        <div class="stat-label">Available Balance (USDT)</div>
         <div class="balance-value" id="displayBalance">0.00</div>
       </div>
 
       <div class="wallet-actions">
-        <button class="wallet-btn btn-deposit" onclick="openWalletModal('deposit')">充值</button>
-        <button class="wallet-btn btn-withdraw" onclick="openWalletModal('withdraw')">提现</button>
+        <button class="wallet-btn btn-deposit" onclick="openWalletModal('deposit')">Deposit</button>
+        <button class="wallet-btn btn-withdraw" onclick="openWalletModal('withdraw')">Withdraw</button>
       </div>
 
       <div class="stat-box">
-        <div class="stat-label" id="qtyLabel">买入数量 (BTC) · 上限 0</div>
+        <div class="stat-label" id="qtyLabel">Buy Qty (BTC) · Max 0</div>
         <div class="qty-input-row">
-          <input type="number" step="any" min="0" max="0" class="user-qty-input" id="userQtyInput" placeholder="输入数量" />
-          <button class="user-qty-btn" onclick="saveUserQty()">确定</button>
-          <button class="user-qty-reset" onclick="resetAutoQty()" title="恢复按余额和价格自动计算">联动</button>
+          <input type="number" step="any" min="0" max="0" class="user-qty-input" id="userQtyInput" placeholder="Enter qty" />
+          <button class="user-qty-btn" onclick="saveUserQty()">OK</button>
+          <button class="user-qty-reset" onclick="resetAutoQty()" title="Sync with balance and price">Auto</button>
         </div>
       </div>
 
       <div class="stat-box">
-        <div class="stat-label" id="pnlLabel">实时盈利 (USDT)</div>
+        <div class="stat-label" id="pnlLabel">Unrealized P&amp;L (USDT)</div>
         <div class="pnl-value" id="displayPnl">+0.00</div>
       </div>
     </div>
@@ -357,6 +357,7 @@
     </div>
   </div>
 
+  <!-- 管理部分保持中文 -->
   <div class="toolbar" id="adminToolbar">
     <div class="toolbar-row">
       <button class="ctrl-btn btn-up" onclick="movePrice(0.02)">拉升 +2%</button>
@@ -391,8 +392,8 @@
   <div class="modal-backdrop" id="walletModal">
     <div class="modal-card">
       <div class="modal-title">
-        <span id="walletModalTitle">充值 USDT</span>
-        <button class="ctrl-btn btn-reset" onclick="closeModal('walletModal')">关闭</button>
+        <span id="walletModalTitle">Deposit USDT</span>
+        <button class="ctrl-btn btn-reset" onclick="closeModal('walletModal')">Close</button>
       </div>
       <div class="deposit-box" id="depositAddressBox">
         <div class="chain-tabs" id="chainTabs">
@@ -400,20 +401,21 @@
           <button class="chain-btn" data-chain="ERC20" onclick="selectChain('ERC20')">ERC20</button>
           <button class="chain-btn" data-chain="BEP20" onclick="selectChain('BEP20')">BEP20</button>
         </div>
-        <div class="stat-label" style="margin-bottom:4px;">请向以下钱包地址充值 USDT（注意核对网络）</div>
+        <div class="stat-label" style="margin-bottom:4px;">Send USDT to the wallet address below (verify network first)</div>
         <div class="addr-row">
-          <div class="addr-text" id="depositAddrDisplay">加载中...</div>
-          <button class="ctrl-btn btn-auto" onclick="copyDepositAddr()">复制</button>
+          <div class="addr-text" id="depositAddrDisplay">Loading...</div>
+          <button class="ctrl-btn btn-auto" onclick="copyDepositAddr()">Copy</button>
         </div>
       </div>
-      <input type="number" step="any" min="0.01" class="modal-field" id="walletAmount" placeholder="输入金额 (USDT)" />
-      <input type="text" class="modal-field" id="walletAddress" placeholder="付款凭证 / 交易哈希（选填）" />
-      <button class="ctrl-btn btn-up" style="width:100%" onclick="submitWalletRequest()">提交申请</button>
-      <div style="margin-top:12px;font-size:12px;color:#848e9c;">我的最近记录</div>
+      <input type="number" step="any" min="0.01" class="modal-field" id="walletAmount" placeholder="Amount (USDT)" />
+      <input type="text" class="modal-field" id="walletAddress" placeholder="Tx hash / payment note (optional)" />
+      <button class="ctrl-btn btn-up" style="width:100%" onclick="submitWalletRequest()">Submit Request</button>
+      <div style="margin-top:12px;font-size:12px;color:#848e9c;">Recent Transactions</div>
       <div id="myTxList" style="margin-top:6px;"></div>
     </div>
   </div>
 
+  <!-- 管理审核弹窗保持中文 -->
   <div class="modal-backdrop" id="reviewModal">
     <div class="modal-card">
       <div class="modal-title">
@@ -492,7 +494,7 @@
     }
 
     function renderDepositAddr() {
-      const addr = depositAddresses[currentChain] || "暂未配置地址";
+      const addr = depositAddresses[currentChain] || "Not configured";
       document.getElementById("depositAddrDisplay").textContent = addr;
     }
 
@@ -500,9 +502,9 @@
       const addr = depositAddresses[currentChain] || "";
       if (!addr) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(addr).then(() => alert("已复制 " + currentChain + " 充值地址"));
+        navigator.clipboard.writeText(addr).then(() => alert("Copied " + currentChain + " deposit address"));
       } else {
-        alert("充值地址：" + addr);
+        alert("Deposit address: " + addr);
       }
     }
 
@@ -526,10 +528,10 @@
     function openWalletModal(mode) {
       currentWalletMode = mode;
       const isDeposit = mode === "deposit";
-      document.getElementById("walletModalTitle").textContent = isDeposit ? "充值 USDT" : "提现 USDT";
+      document.getElementById("walletModalTitle").textContent = isDeposit ? "Deposit USDT" : "Withdraw USDT";
       document.getElementById("depositAddressBox").style.display = isDeposit ? "block" : "none";
       document.getElementById("walletAddress").placeholder =
-        isDeposit ? "付款凭证 / 交易哈希（选填）" : "收款地址 / 备注（选填）";
+        isDeposit ? "Tx hash / payment note (optional)" : "Receiving address / note (optional)";
       document.getElementById("walletAmount").value = "";
       document.getElementById("walletAddress").value = "";
       if (isDeposit) renderDepositAddr();
@@ -541,11 +543,11 @@
       const amount = parseFloat(document.getElementById("walletAmount").value);
       const note = document.getElementById("walletAddress").value.trim();
       if (isNaN(amount) || amount <= 0) {
-        alert("请输入大于 0 的金额");
+        alert("Please enter an amount greater than 0");
         return;
       }
       if (currentWalletMode === "withdraw" && amount > currentBalance) {
-        alert("提现金额不能超过当前可用余额（" + currentBalance.toFixed(2) + "）");
+        alert("Withdrawal amount cannot exceed available balance (" + currentBalance.toFixed(2) + ")");
         return;
       }
       const record = {
@@ -558,7 +560,7 @@
         createdAt: Date.now()
       };
       db.ref("transactions").push(record).then(() => {
-        alert(currentWalletMode === "deposit" ? "充值申请已提交，等待审核" : "提现申请已提交，等待审核");
+        alert(currentWalletMode === "deposit" ? "Deposit request submitted for review" : "Withdrawal request submitted for review");
         document.getElementById("walletAmount").value = "";
         document.getElementById("walletAddress").value = "";
         renderMyTransactions();
@@ -571,13 +573,13 @@
         const items = Object.values(val).sort((a, b) => b.createdAt - a.createdAt);
         const box = document.getElementById("myTxList");
         if (!items.length) {
-          box.innerHTML = '<div style="color:#787b86;">暂无记录</div>';
+          box.innerHTML = '<div style="color:#787b86;">No records yet</div>';
           return;
         }
         box.innerHTML = items.map((it) => {
-          const typeText = it.type === "deposit" ? "充值" : "提现";
+          const typeText = it.type === "deposit" ? "Deposit" : "Withdraw";
           const chainText = it.chain ? ` [${it.chain}]` : "";
-          const statusText = it.status === "approved" ? "已通过" : (it.status === "rejected" ? "已驳回" : "审核中");
+          const statusText = it.status === "approved" ? "Approved" : (it.status === "rejected" ? "Rejected" : "Pending");
           return `<div class="tx-item">${typeText}${chainText} ${Number(it.amount).toFixed(2)} USDT · <b>${statusText}</b>${it.note ? " · " + it.note : ""}</div>`;
         }).join("");
       });
@@ -650,7 +652,7 @@
 
     function updateMetaSubtext() {
       const bindPrice = getBindPrice();
-      const modeText = hasCustomEntry ? "基准成本价" : "绑定现价";
+      const modeText = hasCustomEntry ? "Entry Price" : "Live Price";
       document.getElementById("entryPriceSub").textContent =
         modeText + ": " + formatPrice(bindPrice) + " · UID: " + currentUid;
     }
@@ -667,7 +669,7 @@
       const maxQty = getMaxBuyQty();
       inputEl.max = String(maxQty);
       document.getElementById("qtyLabel").textContent =
-        "买入数量 (" + currentCoin + ") · 上限 " + maxQty;
+        "Buy Qty (" + currentCoin + ") · Max " + maxQty;
 
       let savedQty = getSavedUserQty(currentCoin);
       let activeQty = (savedQty !== null) ? savedQty : maxQty;
@@ -678,7 +680,7 @@
           localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(maxQty));
         }
         if (notifyClamp) {
-          alert("买入数量不能超过当前余额可买最大值（" + maxQty + "）");
+          alert("Quantity cannot exceed max affordable amount (" + maxQty + ")");
         }
       }
 
@@ -697,11 +699,11 @@
       });
 
       if (pnlAmount >= 0) {
-        pnlLabelEl.textContent = "实时盈利 (USDT)";
+        pnlLabelEl.textContent = "Unrealized Profit (USDT)";
         pnlValueEl.textContent = "+" + formattedPnl;
         pnlValueEl.style.color = "#089981";
       } else {
-        pnlLabelEl.textContent = "实时亏损 (USDT)";
+        pnlLabelEl.textContent = "Unrealized Loss (USDT)";
         pnlValueEl.textContent = "-" + formattedPnl;
         pnlValueEl.style.color = "#f23645";
       }
@@ -738,14 +740,14 @@
       const inputEl = document.getElementById("userQtyInput");
       let val = parseFloat(inputEl.value);
       if (isNaN(val) || val < 0) {
-        alert("请输入有效的买入数量");
+        alert("Please enter a valid quantity");
         return;
       }
       const maxQty = getMaxBuyQty();
       if (val > maxQty) {
         val = maxQty;
         inputEl.value = String(maxQty);
-        alert("买入数量不能超过当前余额最高可买值（" + maxQty + "）");
+        alert("Quantity cannot exceed max affordable amount (" + maxQty + ")");
       }
       localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(val));
       syncQtyAndPnl(false);
@@ -815,7 +817,7 @@
       currentLatestPrice = basePrice;
 
       document.getElementById("displayTitle").textContent = title;
-      document.getElementById("displayPrice").textContent = "加载中...";
+      document.getElementById("displayPrice").textContent = "Loading...";
       updateMetaSubtext();
       syncQtyAndPnl(false);
 
@@ -935,7 +937,7 @@
     });
 
     bindUserBalance(currentUid);
-    loadCoin("BTC", "BTC/USDT 比特币", 65000);
+    loadCoin("BTC", "BTC/USDT Bitcoin", 65000);
 
     window.addEventListener("resize", () => {
       chart.resize(
