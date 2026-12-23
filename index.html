@@ -92,7 +92,6 @@
       color: #089981;
       margin-top: 1px;
     }
-    /* 用户自定义买入数量输入框组 */
     .qty-input-row {
       display: flex;
       align-items: center;
@@ -209,13 +208,11 @@
         <div class="ticker-sub" id="entryPriceSub">基准成本价: 65000.00</div>
       </div>
 
-      <!-- 可用金额框 -->
       <div class="stat-box">
         <div class="stat-label">可用金额 (USDT)</div>
         <div class="balance-value" id="displayBalance">50,000.00</div>
       </div>
 
-      <!-- 用户可自己设定的买入数量框 -->
       <div class="stat-box">
         <div class="stat-label" id="qtyLabel">买入数量 (BTC) · 可修改</div>
         <div class="qty-input-row">
@@ -224,7 +221,6 @@
         </div>
       </div>
 
-      <!-- 根据用户设定数量实时计算盈亏框 -->
       <div class="stat-box">
         <div class="stat-label" id="pnlLabel">实时盈利 (USDT)</div>
         <div class="pnl-value" id="displayPnl">+0.00</div>
@@ -289,7 +285,6 @@
     let allCandles = [];
     let timer = null;
 
-    // 监听全局可用金额
     const balanceRef = db.ref("account_balance");
     balanceRef.on("value", (snapshot) => {
       const val = snapshot.val();
@@ -302,8 +297,7 @@
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
-      // 若用户尚未针对当前币种手动设定数量，则自动更新默认数量并重算盈亏
-      if (!getSavedUserQty(currentCoin)) {
+      if (getSavedUserQty(currentCoin) === null) {
         const defaultQty = Number((currentBalance / currentEntryPrice).toFixed(currentEntryPrice >= 100 ? 4 : 2));
         document.getElementById("userQtyInput").value = defaultQty;
       }
@@ -317,7 +311,6 @@
       document.getElementById("targetBalance").value = "";
     }
 
-    // 读取用户在本地保存的指定买入数量
     function getSavedUserQty(coin) {
       const raw = localStorage.getItem("user_qty_" + coin);
       if (raw === null || raw === "") return null;
@@ -325,7 +318,6 @@
       return (!isNaN(num) && num >= 0) ? num : null;
     }
 
-    // 用户点击“确定”或按回车保存自己的买入数量
     function saveUserQty() {
       const inputEl = document.getElementById("userQtyInput");
       const val = parseFloat(inputEl.value);
@@ -337,7 +329,6 @@
       calculatePnl();
     }
 
-    // 支持用户在输入框直接输入或按回车实时生效
     const userQtyInputEl = document.getElementById("userQtyInput");
     userQtyInputEl.addEventListener("input", () => {
       const val = parseFloat(userQtyInputEl.value);
@@ -350,12 +341,10 @@
       if (e.key === "Enter") saveUserQty();
     });
 
-    // 严格根据用户设定的买入数量计算实时盈亏
     function calculatePnl() {
       const qtyVal = parseFloat(document.getElementById("userQtyInput").value);
       const activeQty = (!isNaN(qtyVal) && qtyVal >= 0) ? qtyVal : 0;
 
-      // 盈亏金额 = 用户设定买入数量 × (当前最新价格 - 基准成本价)
       const pnlAmount = activeQty * (currentLatestPrice - currentEntryPrice);
       const pnlLabelEl = document.getElementById("pnlLabel");
       const pnlValueEl = document.getElementById("displayPnl");
@@ -382,4 +371,171 @@
       timeScale: { timeVisible: true, secondsVisible: true }
     });
 
-    const candleSeries = chart
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: "#089981",
+      downColor: "#f23645",
+      borderVisible: false,
+      wickUpColor: "#089981",
+      wickDownColor: "#f23645"
+    });
+
+    function formatPrice(val) {
+      if (val < 1) return val.toFixed(4);
+      return val.toFixed(2);
+    }
+
+    function setEntryPrice() {
+      const val = parseFloat(document.getElementById("targetEntry").value);
+      if (isNaN(val) || val <= 0 || !entryRef) return;
+      entryRef.set(val);
+      document.getElementById("targetEntry").value = "";
+    }
+
+    function loadCoin(coin, title, basePrice) {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        document.getElementById("autoBtn").textContent = "自动波动";
+      }
+      if (currentRef) currentRef.off();
+      if (entryRef) entryRef.off();
+
+      currentCoin = coin;
+      currentBasePrice = basePrice;
+      currentEntryPrice = basePrice;
+      currentLatestPrice = basePrice;
+
+      document.getElementById("displayTitle").textContent = title;
+      document.getElementById("qtyLabel").textContent = "买入数量 (" + coin + ") · 可修改";
+      document.getElementById("displayPrice").textContent = "加载中...";
+
+      const savedQty = getSavedUserQty(coin);
+      if (savedQty !== null) {
+        document.getElementById("userQtyInput").value = savedQty;
+      } else {
+        const defaultQty = Number((currentBalance / basePrice).toFixed(basePrice >= 100 ? 4 : 2));
+        document.getElementById("userQtyInput").value = defaultQty;
+      }
+
+      entryRef = db.ref("entry_" + coin);
+      entryRef.on("value", (snap) => {
+        const v = snap.val();
+        currentEntryPrice = (v !== null && v > 0) ? Number(v) : basePrice;
+        document.getElementById("entryPriceSub").textContent = "基准成本价: " + formatPrice(currentEntryPrice);
+        if (getSavedUserQty(coin) === null) {
+          const defaultQty = Number((currentBalance / currentEntryPrice).toFixed(currentEntryPrice >= 100 ? 4 : 2));
+          document.getElementById("userQtyInput").value = defaultQty;
+        }
+        calculatePnl();
+      });
+
+      currentRef = db.ref("candles_" + coin);
+      currentRef.limitToLast(100).on("value", (snapshot) => {
+        const val = snapshot.val();
+        if (!val) {
+          resetChart();
+          return;
+        }
+        allCandles = Object.values(val).sort((a, b) => a.time - b.time);
+        candleSeries.setData(allCandles);
+        updateHeaderStats();
+      });
+    }
+
+    function updateHeaderStats() {
+      if (allCandles.length === 0) return;
+      const last = allCandles[allCandles.length - 1];
+      currentLatestPrice = last.close;
+
+      const pct = (((last.close - currentEntryPrice) / currentEntryPrice) * 100).toFixed(2);
+      const isUp = last.close >= currentEntryPrice;
+      const color = isUp ? "#089981" : "#f23645";
+
+      const priceEl = document.getElementById("displayPrice");
+      const changeEl = document.getElementById("displayChange");
+      priceEl.textContent = formatPrice(last.close);
+      priceEl.style.color = color;
+      changeEl.textContent = (pct >= 0 ? "+" : "") + pct + "%";
+      changeEl.style.color = color;
+
+      calculatePnl();
+    }
+
+    function pushNewCandle(closePrice) {
+      const last = allCandles[allCandles.length - 1];
+      const open = last ? last.close : currentBasePrice;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const time = (last && nowSec <= last.time) ? last.time + 1 : nowSec;
+      const high = Number((Math.max(open, closePrice) * 1.001).toFixed(4));
+      const low = Number((Math.min(open, closePrice) * 0.999).toFixed(4));
+      currentRef.push({ time, open, high, low, close: closePrice });
+    }
+
+    function movePrice(pct) {
+      if (allCandles.length === 0) return;
+      const lastClose = allCandles[allCandles.length - 1].close;
+      const nextClose = Number((lastClose * (1 + pct)).toFixed(lastClose < 1 ? 4 : 2));
+      pushNewCandle(nextClose);
+    }
+
+    function setExactPrice() {
+      const val = parseFloat(document.getElementById("targetPrice").value);
+      if (isNaN(val) || val <= 0) return;
+      pushNewCandle(val);
+      document.getElementById("targetPrice").value = "";
+    }
+
+    function resetChart() {
+      let currentTime = Math.floor(Date.now() / 1000) - 30 * 60;
+      let lastClose = currentBasePrice;
+      const initObj = {};
+      const decimals = currentBasePrice < 1 ? 4 : 2;
+      for (let i = 0; i < 30; i++) {
+        const open = lastClose;
+        const close = Number((open * (1 + (Math.random() - 0.5) * 0.01)).toFixed(decimals));
+        const high = Number((Math.max(open, close) * 1.002).toFixed(decimals));
+        const low = Number((Math.min(open, close) * 0.998).toFixed(decimals));
+        initObj["init_" + i] = { time: currentTime, open, high, low, close };
+        lastClose = close;
+        currentTime += 60;
+      }
+      currentRef.set(initObj);
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        btn.textContent = "自动波动";
+      } else {
+        btn.textContent = "停止波动";
+        timer = setInterval(() => {
+          movePrice((Math.random() - 0.49) * 0.012);
+        }, 1500);
+      }
+    }
+
+    document.querySelectorAll(".symbol-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".symbol-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        loadCoin(
+          btn.getAttribute("data-coin"),
+          btn.getAttribute("data-title"),
+          parseFloat(btn.getAttribute("data-base"))
+        );
+      });
+    });
+
+    loadCoin("BTC", "BTC/USDT 比特币", 65000);
+
+    window.addEventListener("resize", () => {
+      chart.resize(
+        document.getElementById("chart").clientWidth,
+        document.getElementById("chart").clientHeight
+      );
+    });
+  </script>
+</body>
+</html>
