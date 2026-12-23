@@ -3,128 +3,137 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>实时数字货币行情</title>
-  <!-- 引入 Telegram Mini App SDK -->
+  <title>自定义可控行情图表</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background-color: var(--tg-theme-bg-color, #131722);
-      color: var(--tg-theme-text-color, #d1d4dc);
-    }
-    .app-container {
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #131722;
+      color: #d1d4dc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       display: flex;
       flex-direction: column;
-      width: 100%;
       height: 100vh;
+      overflow: hidden;
     }
-    /* 顶部多币种切换栏 */
-    .coin-bar {
+    .toolbar {
       display: flex;
-      gap: 8px;
-      padding: 8px 10px;
-      overflow-x: auto;
-      background-color: var(--tg-theme-secondary-bg-color, #1e222d);
-      border-bottom: 1px solid rgba(128, 128, 128, 0.2);
-      scrollbar-width: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px;
+      background: #1e222d;
+      border-bottom: 1px solid #2a2e39;
+      align-items: center;
     }
-    .coin-bar::-webkit-scrollbar {
-      display: none;
-    }
-    .coin-btn {
-      flex: 0 0 auto;
-      padding: 6px 14px;
+    button {
+      padding: 6px 12px;
       border: none;
-      border-radius: 16px;
+      border-radius: 6px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      background-color: rgba(128, 128, 128, 0.15);
-      color: var(--tg-theme-text-color, #d1d4dc);
-      transition: all 0.15s ease;
+      color: #fff;
     }
-    .coin-btn.active {
-      background-color: var(--tg-theme-button-color, #2962ff);
-      color: var(--tg-theme-button-text-color, #ffffff);
+    .btn-up { background: #089981; }
+    .btn-down { background: #f23645; }
+    .btn-auto { background: #2962ff; }
+    input {
+      width: 90px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #363a45;
+      background: #131722;
+      color: #fff;
+      font-size: 13px;
     }
-    /* TradingView 图表容器 */
-    #tv_chart_container {
-      flex: 1;
-      width: 100%;
-      height: 100%;
-    }
+    #chart { flex: 1; width: 100%; }
   </style>
 </head>
 <body>
-  <div class="app-container">
-    <!-- 顶部多币种集合切换按钮 -->
-    <div class="coin-bar" id="coinBar">
-      <button class="coin-btn active" data-symbol="BINANCE:BTCUSDT">BTC</button>
-      <button class="coin-btn" data-symbol="BINANCE:ETHUSDT">ETH</button>
-      <button class="coin-btn" data-symbol="BINANCE:SOLUSDT">SOL</button>
-      <button class="coin-btn" data-symbol="BINANCE:BNBUSDT">BNB</button>
-      <button class="coin-btn" data-symbol="BINANCE:TONUSDT">TON</button>
-      <button class="coin-btn" data-symbol="BINANCE:DOGEUSDT">DOGE</button>
-    </div>
-
-    <!-- TradingView 交互式 K 线图区域 -->
-    <div id="tv_chart_container"></div>
+  <div class="toolbar">
+    <button class="btn-up" onclick="movePrice(0.02)">📈 拉升 +2%</button>
+    <button class="btn-down" onclick="movePrice(-0.02)">📉 下跌 -2%</button>
+    <input type="number" id="targetPrice" placeholder="指定价格" />
+    <button class="btn-auto" onclick="setExactPrice()">设定</button>
+    <button class="btn-auto" id="autoBtn" onclick="toggleAuto()">▶ 自动波动</button>
   </div>
+  <div id="chart"></div>
 
-  <!-- 引入 TradingView 官方组件脚本 -->
-  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
-  <script type="text/javascript">
-    // 1. 初始化 Telegram Mini App
-    var tg = window.Telegram && window.Telegram.WebApp;
-    var colorTheme = "dark";
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
 
-    if (tg) {
-      tg.ready();
-      tg.expand(); // 自动全屏展开 Mini App 窗口
-      if (tg.colorScheme === "light") {
-        colorTheme = "light";
+    const chart = LightweightCharts.createChart(document.getElementById('chart'), {
+      layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
+      grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
+      timeScale: { timeVisible: true, secondsVisible: true }
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#089981', downColor: '#f23645',
+      borderVisible: false, wickUpColor: '#089981', wickDownColor: '#f23645'
+    });
+
+    // 初始模拟数据
+    let currentTime = Math.floor(Date.now() / 1000) - 30 * 60;
+    let lastClose = 65000;
+    const initialData = [];
+
+    for (let i = 0; i < 30; i++) {
+      const open = lastClose;
+      const close = Number((open * (1 + (Math.random() - 0.5) * 0.01)).toFixed(2));
+      const high = Math.max(open, close) + Math.random() * 100;
+      const low = Math.min(open, close) - Math.random() * 100;
+      initialData.push({ time: currentTime, open, high, low, close });
+      lastClose = close;
+      currentTime += 60;
+    }
+    candleSeries.setData(initialData);
+
+    // 手动控制涨跌
+    function movePrice(pct) {
+      const open = lastClose;
+      const close = Number((open * (1 + pct)).toFixed(2));
+      const high = Number((Math.max(open, close) * 1.002).toFixed(2));
+      const low = Number((Math.min(open, close) * 0.998).toFixed(2));
+      candleSeries.update({ time: currentTime, open, high, low, close });
+      lastClose = close;
+      currentTime += 60;
+    }
+
+    // 设定指定目标价格
+    function setExactPrice() {
+      const val = parseFloat(document.getElementById('targetPrice').value);
+      if (isNaN(val) || val <= 0) return;
+      const open = lastClose;
+      const high = Math.max(open, val);
+      const low = Math.min(open, val);
+      candleSeries.update({ time: currentTime, open, high, low, close: val });
+      lastClose = val;
+      currentTime += 60;
+    }
+
+    // 自动随机跳动开关
+    let timer = null;
+    function toggleAuto() {
+      const btn = document.getElementById('autoBtn');
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        btn.textContent = '▶ 自动波动';
+      } else {
+        btn.textContent = '⏸ 停止波动';
+        timer = setInterval(() => {
+          movePrice((Math.random() - 0.49) * 0.015);
+        }, 1000);
       }
     }
 
-    // 2. 渲染 TradingView K线图函数
-    function loadChart(symbol) {
-      document.getElementById("tv_chart_container").innerHTML = "";
-      new TradingView.widget({
-        autosize: true,
-        symbol: symbol,
-        interval: "60",                 // 默认 1 小时 K 线（可选: 1, 5, 15, 60, 240, D, W）
-        timezone: "Asia/Shanghai",      // 北京/香港时区
-        theme: colorTheme,              // 自动跟随 Telegram 深浅色主题
-        style: "1",                     // 1 = 蜡烛图(K线), 2 = 折线图
-        locale: "zh_CN",                // 简体中文界面
-        enable_publishing: false,
-        hide_top_toolbar: false,        // 显示顶部周期与指标工具栏
-        hide_legend: false,
-        save_image: false,
-        allow_symbol_change: true,      // 允许用户在图表内直接搜索任何其他币种
-        container_id: "tv_chart_container"
-      });
-    }
-
-    // 默认加载 BTC
-    loadChart("BINANCE:BTCUSDT");
-
-    // 3. 绑定顶部按钮切换事件
-    var buttons = document.querySelectorAll(".coin-btn");
-    buttons.forEach(function(btn) {
-      btn.addEventListener("click", function() {
-        buttons.forEach(function(b) { b.classList.remove("active"); });
-        btn.classList.add("active");
-        loadChart(btn.getAttribute("data-symbol"));
-      });
+    window.addEventListener('resize', () => {
+      chart.resize(document.getElementById('chart').clientWidth, document.getElementById('chart').clientHeight);
     });
   </script>
 </body>
