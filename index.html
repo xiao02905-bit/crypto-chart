@@ -6,7 +6,6 @@
   <title>实时数字货币行情</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
-  <!-- 引入 Firebase 兼容版 SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
   <style>
@@ -21,7 +20,62 @@
       overflow: hidden;
       position: relative;
     }
-    /* 默认隐藏控制面板 */
+    .symbol-bar {
+      display: flex;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #1e222d;
+      border-bottom: 1px solid #2a2e39;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .symbol-bar::-webkit-scrollbar { display: none; }
+    .symbol-btn {
+      flex: 0 0 auto;
+      padding: 5px 14px;
+      border: none;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #2a2e39;
+      color: #9db2bd;
+    }
+    .symbol-btn.active {
+      background: #2962ff;
+      color: #ffffff;
+    }
+    .ticker-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: #131722;
+      border-bottom: 1px solid #1e222d;
+    }
+    .ticker-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .ticker-sub {
+      font-size: 11px;
+      color: #787b86;
+      margin-top: 2px;
+    }
+    .ticker-price-box {
+      text-align: right;
+    }
+    .ticker-price {
+      font-size: 18px;
+      font-weight: 700;
+      color: #089981;
+    }
+    .ticker-change {
+      font-size: 12px;
+      font-weight: 600;
+      color: #089981;
+    }
     .toolbar {
       display: none;
       flex-wrap: wrap;
@@ -32,11 +86,11 @@
       align-items: center;
       z-index: 10;
     }
-    button {
-      padding: 6px 12px;
+    .ctrl-btn {
+      padding: 6px 10px;
       border: none;
       border-radius: 6px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       color: #fff;
@@ -46,16 +100,15 @@
     .btn-auto { background: #2962ff; }
     .btn-reset { background: #5d606b; }
     input {
-      width: 90px;
-      padding: 6px 8px;
+      width: 85px;
+      padding: 5px 8px;
       border-radius: 6px;
       border: 1px solid #363a45;
       background: #131722;
       color: #fff;
-      font-size: 13px;
+      font-size: 12px;
     }
     #chart { flex: 1; width: 100%; }
-    /* 右下角极暗的密码解锁触发点 */
     .unlock-trigger {
       position: fixed;
       right: 10px;
@@ -64,54 +117,62 @@
       height: 24px;
       opacity: 0.15;
       background: transparent;
+      border: none;
       color: #d1d4dc;
       font-size: 14px;
       z-index: 20;
-      padding: 0;
     }
   </style>
 </head>
 <body>
+  <div class="symbol-bar" id="symbolBar">
+    <button class="symbol-btn active" data-coin="BTC" data-title="BTC/USDT 比特币" data-base="65000">BTC/USDT</button>
+    <button class="symbol-btn" data-coin="ETH" data-title="ETH/USDT 以太坊" data-base="3200">ETH/USDT</button>
+    <button class="symbol-btn" data-coin="SOL" data-title="SOL/USDT 索拉纳" data-base="150">SOL/USDT</button>
+    <button class="symbol-btn" data-coin="GOLD" data-title="XAU/USD 现货黄金" data-base="2650">现货黄金</button>
+  </div>
+
+  <div class="ticker-header">
+    <div>
+      <div class="ticker-name" id="displayTitle">BTC/USDT 比特币</div>
+      <div class="ticker-sub">永续合约 · 实时同步行情</div>
+    </div>
+    <div class="ticker-price-box">
+      <div class="ticker-price" id="displayPrice">--</div>
+      <div class="ticker-change" id="displayChange">0.00%</div>
+    </div>
+  </div>
+
   <div class="toolbar" id="adminToolbar">
-    <button class="btn-up" onclick="movePrice(0.02)">📈 拉升 +2%</button>
-    <button class="btn-down" onclick="movePrice(-0.02)">📉 下跌 -2%</button>
+    <button class="ctrl-btn btn-up" onclick="movePrice(0.02)">📈 拉升 +2%</button>
+    <button class="ctrl-btn btn-down" onclick="movePrice(-0.02)">📉 下跌 -2%</button>
     <input type="number" id="targetPrice" placeholder="指定价格" />
-    <button class="btn-auto" onclick="setExactPrice()">设定</button>
-    <button class="btn-auto" id="autoBtn" onclick="toggleAuto()">▶ 自动波动</button>
-    <button class="btn-reset" onclick="resetChart()">重置初始</button>
+    <button class="ctrl-btn btn-auto" onclick="setExactPrice()">设定</button>
+    <button class="ctrl-btn btn-auto" id="autoBtn" onclick="toggleAuto()">▶ 自动波动</button>
+    <button class="ctrl-btn btn-reset" onclick="resetChart()">重置</button>
   </div>
 
   <div id="chart"></div>
   <button class="unlock-trigger" onclick="askPassword()" title="管理员入口">⚙</button>
 
   <script>
-    // ====== 1. 已填入你的 Firebase Realtime Database 地址 ======
     const DB_URL = "https://my-love-b46e0-default-rtdb.firebaseio.com";
-    // ====== 2. 管理员密钥设置（可自行修改引号内的密码） ======
     const ADMIN_KEY = "8888";
 
     firebase.initializeApp({ databaseURL: DB_URL });
     const db = firebase.database();
-    const candlesRef = db.ref("btc_candles");
 
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
     }
 
-    // 检查 URL 参数是否包含 ?admin=8888
-    function checkAdminAccess() {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get("admin") === ADMIN_KEY) {
-        document.getElementById("adminToolbar").style.display = "flex";
-      }
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("admin") === ADMIN_KEY) {
+      document.getElementById("adminToolbar").style.display = "flex";
     }
-    checkAdminAccess();
-
-    // 点击右下角暗钮输入密码解锁
     function askPassword() {
-      const pwd = prompt("请输入管理员密码：");
-      if (pwd === ADMIN_KEY) {
+      if (prompt("请输入管理员密码：") === ADMIN_KEY) {
         document.getElementById("adminToolbar").style.display = "flex";
       }
     }
@@ -127,35 +188,64 @@
       borderVisible: false, wickUpColor: '#089981', wickDownColor: '#f23645'
     });
 
+    let currentCoin = "BTC";
+    let currentBasePrice = 65000;
+    let currentRef = null;
     let allCandles = [];
+    let timer = null;
 
-    // 实时监听 Firebase 数据库变化（全员秒级同步）
-    candlesRef.limitToLast(100).on("value", (snapshot) => {
-      const val = snapshot.val();
-      if (!val) {
-        resetChart();
-        return;
-      }
-      allCandles = Object.values(val).sort((a, b) => a.time - b.time);
-      candleSeries.setData(allCandles);
-    });
+    function loadCoin(coin, title, basePrice) {
+      if (timer) { clearInterval(timer); timer = null; document.getElementById('autoBtn').textContent = '▶ 自动波动'; }
+      if (currentRef) { currentRef.off(); }
+
+      currentCoin = coin;
+      currentBasePrice = basePrice;
+      document.getElementById("displayTitle").textContent = title;
+      document.getElementById("displayPrice").textContent = "加载中...";
+
+      currentRef = db.ref("candles_" + coin);
+      currentRef.limitToLast(100).on("value", (snapshot) => {
+        const val = snapshot.val();
+        if (!val) {
+          resetChart();
+          return;
+        }
+        allCandles = Object.values(val).sort((a, b) => a.time - b.time);
+        candleSeries.setData(allCandles);
+        updateHeaderStats();
+      });
+    }
+
+    function updateHeaderStats() {
+      if (allCandles.length === 0) return;
+      const first = allCandles[0].open;
+      const last = allCandles[allCandles.length - 1];
+      const pct = (((last.close - first) / first) * 100).toFixed(2);
+      const isUp = last.close >= last.open;
+      const color = isUp ? "#089981" : "#f23645";
+
+      const priceEl = document.getElementById("displayPrice");
+      const changeEl = document.getElementById("displayChange");
+      priceEl.textContent = last.close.toFixed(2);
+      priceEl.style.color = color;
+      changeEl.textContent = (pct >= 0 ? "+" : "") + pct + "%";
+      changeEl.style.color = color;
+    }
 
     function pushNewCandle(closePrice) {
       const last = allCandles[allCandles.length - 1];
-      const open = last ? last.close : 65000;
+      const open = last ? last.close : currentBasePrice;
       const nowSec = Math.floor(Date.now() / 1000);
       const time = (last && nowSec <= last.time) ? last.time + 1 : nowSec;
       const high = Number((Math.max(open, closePrice) * 1.001).toFixed(2));
       const low = Number((Math.min(open, closePrice) * 0.999).toFixed(2));
-
-      candlesRef.push({ time, open, high, low, close: closePrice });
+      currentRef.push({ time, open, high, low, close: closePrice });
     }
 
     function movePrice(pct) {
       if (allCandles.length === 0) return;
       const lastClose = allCandles[allCandles.length - 1].close;
-      const nextClose = Number((lastClose * (1 + pct)).toFixed(2));
-      pushNewCandle(nextClose);
+      pushNewCandle(Number((lastClose * (1 + pct)).toFixed(2)));
     }
 
     function setExactPrice() {
@@ -167,21 +257,20 @@
 
     function resetChart() {
       let currentTime = Math.floor(Date.now() / 1000) - 30 * 60;
-      let lastClose = 65000;
+      let lastClose = currentBasePrice;
       const initObj = {};
       for (let i = 0; i < 30; i++) {
         const open = lastClose;
         const close = Number((open * (1 + (Math.random() - 0.5) * 0.01)).toFixed(2));
-        const high = Number((Math.max(open, close) + Math.random() * 80).toFixed(2));
-        const low = Number((Math.min(open, close) - Math.random() * 80).toFixed(2));
+        const high = Number((Math.max(open, close) * 1.002).toFixed(2));
+        const low = Number((Math.min(open, close) * 0.998).toFixed(2));
         initObj["init_" + i] = { time: currentTime, open, high, low, close };
         lastClose = close;
         currentTime += 60;
       }
-      candlesRef.set(initObj);
+      currentRef.set(initObj);
     }
 
-    let timer = null;
     function toggleAuto() {
       const btn = document.getElementById('autoBtn');
       if (timer) {
@@ -195,6 +284,20 @@
         }, 1500);
       }
     }
+
+    document.querySelectorAll(".symbol-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".symbol-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        loadCoin(
+          btn.getAttribute("data-coin"),
+          btn.getAttribute("data-title"),
+          parseFloat(btn.getAttribute("data-base"))
+        );
+      });
+    });
+
+    loadCoin("BTC", "BTC/USDT 比特币", 65000);
 
     window.addEventListener('resize', () => {
       chart.resize(document.getElementById('chart').clientWidth, document.getElementById('chart').clientHeight);
