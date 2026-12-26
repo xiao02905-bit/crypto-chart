@@ -62,6 +62,43 @@
       background: #2962ff;
       color: #ffffff;
     }
+    .holdings-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+      font-size: 12px;
+    }
+    .holdings-bar::-webkit-scrollbar { display: none; }
+    .holdings-summary-chip {
+      flex: 0 0 auto;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #1e222d;
+      border: 1px solid #2a2e39;
+      color: #d1d4dc;
+      white-space: nowrap;
+    }
+    .holding-pill {
+      flex: 0 0 auto;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #232938;
+      border: 1px solid #333b4f;
+      color: #38bdf8;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .holding-pill.empty {
+      color: #787b86;
+      cursor: default;
+    }
     .ticker-header {
       display: flex;
       justify-content: space-between;
@@ -74,6 +111,7 @@
       gap: 8px;
       min-width: 0;
       flex-shrink: 0;
+      flex-wrap: wrap;
     }
     .ticker-left {
       display: flex;
@@ -114,6 +152,12 @@
       color: #f0b90b;
       margin-top: 1px;
     }
+    .holdings-sub {
+      font-size: 11px;
+      color: #9db2bd;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
     .pnl-value {
       font-size: 14px;
       font-weight: 700;
@@ -125,6 +169,7 @@
       gap: 6px;
       align-items: center;
       flex-shrink: 0;
+      flex-wrap: wrap;
     }
     .wallet-btn {
       padding: 6px 10px;
@@ -137,6 +182,9 @@
     }
     .btn-deposit { background: #089981; color: #fff; }
     .btn-withdraw { background: #f0b90b; color: #131722; }
+    .btn-buy { background: #2962ff; color: #fff; }
+    .btn-sell { background: #f23645; color: #fff; }
+    .btn-portfolio { background: #334155; color: #fff; }
     .qty-input-row {
       display: flex;
       align-items: center;
@@ -354,9 +402,15 @@
     <button class="symbol-btn" data-coin="TON" data-title="TON/USDT Toncoin" data-base="5.5">TON/USDT</button>
     <button class="symbol-btn" data-coin="DOGE" data-title="DOGE/USDT Dogecoin" data-base="0.16">DOGE/USDT</button>
     <button class="symbol-btn" data-coin="XRP" data-title="XRP/USDT Ripple" data-base="1.4">XRP/USDT</button>
+    <button class="symbol-btn" data-coin="LINK" data-title="LINK/USDT Chainlink" data-base="18">LINK/USDT</button>
     <button class="symbol-btn" data-coin="GOLD" data-title="XAU/USD Spot Gold" data-base="2650">Gold</button>
     <button class="symbol-btn" data-coin="SILVER" data-title="XAG/USD Spot Silver" data-base="31">Silver</button>
     <button class="symbol-btn" data-coin="OIL" data-title="WTI Crude Oil" data-base="72">Oil</button>
+  </div>
+
+  <div class="holdings-bar" id="holdingsBar">
+    <div class="holdings-summary-chip" id="portfolioTotalChip">Total Cost: 0.00 USDT · Est. P&amp;L: +0.00</div>
+    <div class="holding-pill empty" id="holdingsPills">No holdings yet</div>
   </div>
 
   <div class="ticker-header">
@@ -369,15 +423,25 @@
       <div class="stat-box">
         <div class="stat-label">Available Balance (USDT)</div>
         <div class="balance-value" id="displayBalance">0.00</div>
+        <div class="holdings-sub" id="displayHoldingsSummary">Remaining: 0 BTC</div>
+      </div>
+
+      <div class="stat-box">
+        <div class="stat-label" id="positionLabel">Position &amp; Purchase Cost (BTC)</div>
+        <div class="balance-value" id="displayPositionQty" style="color:#38bdf8;">0</div>
+        <div class="holdings-sub" id="displayPurchaseCost">Buy Cost: -- USDT</div>
       </div>
 
       <div class="wallet-actions">
+        <button class="wallet-btn btn-buy" onclick="buyPosition()">Buy</button>
+        <button class="wallet-btn btn-sell" onclick="sellPosition()">Sell</button>
+        <button class="wallet-btn btn-portfolio" onclick="openPortfolioModal()">Portfolio</button>
         <button class="wallet-btn btn-deposit" onclick="openWalletModal('deposit')">Deposit</button>
         <button class="wallet-btn btn-withdraw" onclick="openWalletModal('withdraw')">Withdraw</button>
       </div>
 
       <div class="stat-box">
-        <div class="stat-label" id="qtyLabel">Buy Qty (BTC) · Max 0</div>
+        <div class="stat-label" id="qtyLabel">Trade Qty (BTC) · Max 0</div>
         <div class="qty-input-row">
           <input type="number" step="any" min="0" max="0" class="user-qty-input" id="userQtyInput" placeholder="Enter qty" />
           <button class="user-qty-btn" onclick="saveUserQty()">OK</button>
@@ -430,6 +494,16 @@
   <div id="chart"></div>
   <button class="unlock-trigger" onclick="askPassword()" title="管理员入口">⚙</button>
 
+  <div class="modal-backdrop" id="portfolioModal">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>All Holdings Summary</span>
+        <button class="ctrl-btn btn-reset" onclick="closeModal('portfolioModal')">Close</button>
+      </div>
+      <div id="portfolioList"></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="walletModal">
     <div class="modal-card">
       <div class="modal-title">
@@ -471,6 +545,20 @@
   <script>
     const DB_URL = "https://my-love-b46e0-default-rtdb.firebaseio.com";
     const ADMIN_KEY = "8888";
+
+    const COIN_META = {
+      BTC: { title: "BTC/USDT Bitcoin", base: 65000 },
+      ETH: { title: "ETH/USDT Ethereum", base: 3200 },
+      SOL: { title: "SOL/USDT Solana", base: 150 },
+      BNB: { title: "BNB/USDT BNB", base: 600 },
+      TON: { title: "TON/USDT Toncoin", base: 5.5 },
+      DOGE: { title: "DOGE/USDT Dogecoin", base: 0.16 },
+      XRP: { title: "XRP/USDT Ripple", base: 1.4 },
+      LINK: { title: "LINK/USDT Chainlink", base: 18 },
+      GOLD: { title: "XAU/USD Spot Gold", base: 2650 },
+      SILVER: { title: "XAG/USD Spot Silver", base: 31 },
+      OIL: { title: "WTI Crude Oil", base: 72 }
+    };
 
     firebase.initializeApp({ databaseURL: DB_URL });
     const db = firebase.database();
@@ -517,6 +605,11 @@
     let currentRef = null;
     let entryRef = null;
     let balanceRef = null;
+    let allPositionsRef = null;
+    let allPositions = {};
+    let latestPricesByCoin = {};
+    let positionQty = 0;
+    let positionAvgCost = 0;
     let allCandles = [];
     let timer = null;
 
@@ -574,6 +667,87 @@
       document.getElementById(id).classList.remove("show");
     }
 
+    function switchToCoin(coin) {
+      const meta = COIN_META[coin];
+      if (!meta) return;
+      document.querySelectorAll(".symbol-btn").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-coin") === coin);
+      });
+      loadCoin(coin, meta.title, meta.base);
+      closeModal("portfolioModal");
+    }
+
+    function renderAllHoldingsSummary() {
+      const bar = document.getElementById("holdingsBar");
+      const entries = Object.entries(allPositions || {})
+        .filter(([, p]) => p && Number(p.qty) > 0);
+
+      let totalCost = 0;
+      let totalEstPnl = 0;
+
+      const pillsHtml = entries.length
+        ? entries.map(([coin, p]) => {
+            const qty = Number(p.qty);
+            const avgCost = Number(p.avgCost || 0);
+            const cost = qty * avgCost;
+            const markPrice = Number(
+              coin === currentCoin
+                ? currentLatestPrice
+                : (latestPricesByCoin[coin] || avgCost || (COIN_META[coin] && COIN_META[coin].base) || 0)
+            );
+            const pnl = qty * (markPrice - avgCost);
+            totalCost += cost;
+            totalEstPnl += pnl;
+            const dec = markPrice >= 100 ? 4 : 2;
+            const fmtQty = Number(qty.toFixed(dec));
+            const pnlStr = `${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}`;
+            return `<button class="holding-pill" onclick="switchToCoin('${coin}')">${coin}: ${fmtQty} (${pnlStr})</button>`;
+          }).join("")
+        : `<span class="holding-pill empty">No holdings yet</span>`;
+
+      const pnlColor = totalEstPnl >= 0 ? "#089981" : "#f23645";
+      const pnlSign = totalEstPnl >= 0 ? "+" : "";
+      bar.innerHTML = `
+        <div class="holdings-summary-chip">
+          Total Cost: <b>${totalCost.toFixed(2)}</b> USDT · Est. P&amp;L: <b style="color:${pnlColor}">${pnlSign}${totalEstPnl.toFixed(2)}</b>
+        </div>
+        ${pillsHtml}
+      `;
+    }
+
+    function openPortfolioModal() {
+      const entries = Object.entries(allPositions || {})
+        .filter(([, p]) => p && Number(p.qty) > 0);
+      const box = document.getElementById("portfolioList");
+      if (!entries.length) {
+        box.innerHTML = '<div style="color:#787b86;font-size:13px;">No holdings yet.</div>';
+      } else {
+        box.innerHTML = entries.map(([coin, p]) => {
+          const qty = Number(p.qty);
+          const avgCost = Number(p.avgCost || 0);
+          const cost = qty * avgCost;
+          const markPrice = Number(
+            coin === currentCoin
+              ? currentLatestPrice
+              : (latestPricesByCoin[coin] || avgCost || (COIN_META[coin] && COIN_META[coin].base) || 0)
+          );
+          const pnl = qty * (markPrice - avgCost);
+          const pnlColor = pnl >= 0 ? "#089981" : "#f23645";
+          return `
+            <div class="tx-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div><b>${coin}</b> · Qty: <b>${qty}</b></div>
+                <div style="color:#9db2bd;">Avg Cost: ${formatPrice(avgCost)} · Total Cost: ${cost.toFixed(2)} USDT</div>
+                <div style="color:${pnlColor};">Est. P&amp;L: ${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)} USDT</div>
+              </div>
+              <button class="ctrl-btn btn-auto" onclick="switchToCoin('${coin}')">Open</button>
+            </div>
+          `;
+        }).join("");
+      }
+      document.getElementById("portfolioModal").classList.add("show");
+    }
+
     function openWalletModal(mode) {
       currentWalletMode = mode;
       const isDeposit = mode === "deposit";
@@ -626,7 +800,7 @@
           return;
         }
         box.innerHTML = items.map((it) => {
-          const typeText = it.type === "deposit" ? "Deposit" : "Withdraw";
+          const typeText = it.type === "deposit" ? "Deposit" : (it.type === "withdraw" ? "Withdraw" : (it.type === "buy" ? "Buy" : "Sell"));
           const chainText = it.chain ? ` [${it.chain}]` : "";
           const statusText = it.status === "approved" ? "Approved" : (it.status === "rejected" ? "Rejected" : "Pending");
           return `<div class="tx-item">${typeText}${chainText} ${Number(it.amount).toFixed(2)} USDT · <b>${statusText}</b>${it.note ? " · " + it.note : ""}</div>`;
@@ -649,7 +823,7 @@
           return;
         }
         box.innerHTML = entries.map(([id, it]) => {
-          const typeText = it.type === "deposit" ? "充值" : "提现";
+          const typeText = it.type === "deposit" ? "充值" : (it.type === "withdraw" ? "提现" : (it.type === "buy" ? "买入" : "卖出"));
           const chainText = it.chain ? ` [${it.chain}]` : "";
           const statusText = it.status === "approved" ? "已通过" : (it.status === "rejected" ? "已驳回" : "待审核");
           const actionHtml = it.status === "pending"
@@ -687,23 +861,24 @@
     }
 
     function getBindPrice() {
+      if (positionQty > 0 && positionAvgCost > 0) return positionAvgCost;
       if (hasCustomEntry && currentEntryPrice > 0) return currentEntryPrice;
       if (currentLatestPrice > 0) return currentLatestPrice;
       return currentBasePrice;
     }
 
     function getMaxBuyQty() {
-      const bindPrice = getBindPrice();
-      if (!bindPrice || bindPrice <= 0 || currentBalance <= 0) return 0;
-      const decimals = bindPrice >= 100 ? 4 : 2;
-      return Number((currentBalance / bindPrice).toFixed(decimals));
+      const price = currentLatestPrice > 0 ? currentLatestPrice : currentBasePrice;
+      if (!price || price <= 0 || currentBalance <= 0) return 0;
+      const decimals = price >= 100 ? 4 : 2;
+      return Number((currentBalance / price).toFixed(decimals));
     }
 
     function updateMetaSubtext() {
-      const bindPrice = getBindPrice();
-      const modeText = hasCustomEntry ? "Entry Price" : "Live Price";
-      document.getElementById("entryPriceSub").textContent =
-        modeText + ": " + formatPrice(bindPrice) + " · UID: " + currentUid;
+      const subText = positionQty > 0
+        ? `Avg Buy Cost: ${formatPrice(positionAvgCost)} · UID: ${currentUid}`
+        : `${hasCustomEntry ? "Entry Price" : "Live Price"}: ${formatPrice(getBindPrice())} · UID: ${currentUid}`;
+      document.getElementById("entryPriceSub").textContent = subText;
     }
 
     function getSavedUserQty(coin) {
@@ -713,21 +888,36 @@
       return (!isNaN(num) && num >= 0) ? num : null;
     }
 
+    function renderPositionCards() {
+      const decimals = currentLatestPrice >= 100 ? 4 : 2;
+      const qtyStr = positionQty > 0 ? Number(positionQty.toFixed(decimals)) : 0;
+      document.getElementById("displayHoldingsSummary").textContent =
+        `Remaining: ${qtyStr} ${currentCoin}`;
+      document.getElementById("positionLabel").textContent =
+        `Position & Purchase Cost (${currentCoin})`;
+      document.getElementById("displayPositionQty").textContent = String(qtyStr);
+      if (positionQty > 0 && positionAvgCost > 0) {
+        const totalCost = positionQty * positionAvgCost;
+        document.getElementById("displayPurchaseCost").textContent =
+          `Cost: ${formatPrice(positionAvgCost)} · Total ${totalCost.toFixed(2)} USDT`;
+      } else {
+        document.getElementById("displayPurchaseCost").textContent = "Buy Cost: -- USDT";
+      }
+    }
+
     function syncQtyAndPnl(notifyClamp) {
       const inputEl = document.getElementById("userQtyInput");
       const maxQty = getMaxBuyQty();
       inputEl.max = String(maxQty);
       document.getElementById("qtyLabel").textContent =
-        "Buy Qty (" + currentCoin + ") · Max " + maxQty;
+        "Trade Qty (" + currentCoin + ") · Max " + maxQty;
 
       let savedQty = getSavedUserQty(currentCoin);
-      let activeQty = (savedQty !== null) ? savedQty : maxQty;
+      let activeQty = (savedQty !== null) ? savedQty : (positionQty > 0 ? positionQty : maxQty);
 
-      if (activeQty > maxQty) {
+      if (savedQty !== null && activeQty > maxQty && positionQty === 0) {
         activeQty = maxQty;
-        if (savedQty !== null) {
-          localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(maxQty));
-        }
+        localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(maxQty));
         if (notifyClamp) {
           alert("Quantity cannot exceed max affordable amount (" + maxQty + ")");
         }
@@ -737,10 +927,19 @@
         inputEl.value = activeQty;
       }
 
-      const costPrice = getBindPrice();
-      const pnlAmount = activeQty * (currentLatestPrice - costPrice);
+      renderPositionCards();
+      renderAllHoldingsSummary();
+
       const pnlLabelEl = document.getElementById("pnlLabel");
       const pnlValueEl = document.getElementById("displayPnl");
+
+      let pnlAmount = 0;
+      if (positionQty > 0 && positionAvgCost > 0) {
+        pnlAmount = positionQty * (currentLatestPrice - positionAvgCost);
+      } else {
+        const costPrice = getBindPrice();
+        pnlAmount = activeQty * (currentLatestPrice - costPrice);
+      }
 
       const formattedPnl = Math.abs(pnlAmount).toLocaleString("en-US", {
         minimumFractionDigits: 2,
@@ -748,14 +947,89 @@
       });
 
       if (pnlAmount >= 0) {
-        pnlLabelEl.textContent = "Unrealized Profit (USDT)";
+        pnlLabelEl.textContent = positionQty > 0 ? "Unrealized Profit (USDT)" : "Est. Profit (USDT)";
         pnlValueEl.textContent = "+" + formattedPnl;
         pnlValueEl.style.color = "#089981";
       } else {
-        pnlLabelEl.textContent = "Unrealized Loss (USDT)";
+        pnlLabelEl.textContent = positionQty > 0 ? "Unrealized Loss (USDT)" : "Est. Loss (USDT)";
         pnlValueEl.textContent = "-" + formattedPnl;
         pnlValueEl.style.color = "#f23645";
       }
+    }
+
+    function buyPosition() {
+      const price = currentLatestPrice > 0 ? currentLatestPrice : currentBasePrice;
+      const inputQty = parseFloat(document.getElementById("userQtyInput").value);
+      const qty = (!isNaN(inputQty) && inputQty > 0) ? inputQty : getMaxBuyQty();
+      if (!qty || qty <= 0) {
+        alert("Please enter a valid buy quantity");
+        return;
+      }
+      const cost = qty * price;
+      if (cost > currentBalance + 1e-6) {
+        alert("Insufficient balance (" + currentBalance.toFixed(2) + " USDT)");
+        return;
+      }
+      const nextBalance = Math.max(0, Number((currentBalance - cost).toFixed(6)));
+      const prevCostTotal = positionQty * positionAvgCost;
+      const nextQty = Number((positionQty + qty).toFixed(8));
+      const nextAvgCost = nextQty > 0 ? (prevCostTotal + cost) / nextQty : price;
+
+      Promise.all([
+        db.ref("balances/" + currentUid).set(nextBalance),
+        db.ref("positions/" + currentUid + "/" + currentCoin).set({
+          qty: nextQty,
+          avgCost: nextAvgCost
+        }),
+        db.ref("transactions").push({
+          uid: currentUid,
+          type: "buy",
+          chain: currentCoin,
+          amount: Number(cost.toFixed(2)),
+          note: `Bought ${qty} ${currentCoin} @ ${formatPrice(price)}`,
+          status: "approved",
+          createdAt: Date.now()
+        })
+      ]).then(() => {
+        alert(`Bought ${qty} ${currentCoin} (Cost: ${cost.toFixed(2)} USDT)`);
+      });
+    }
+
+    function sellPosition() {
+      if (positionQty <= 0) {
+        alert("No " + currentCoin + " position to sell");
+        return;
+      }
+      const price = currentLatestPrice > 0 ? currentLatestPrice : currentBasePrice;
+      const inputQty = parseFloat(document.getElementById("userQtyInput").value);
+      const sellQty = (!isNaN(inputQty) && inputQty > 0) ? Math.min(inputQty, positionQty) : positionQty;
+      if (sellQty <= 0) return;
+
+      const proceeds = sellQty * price;
+      const costBasis = sellQty * positionAvgCost;
+      const realizedPnl = proceeds - costBasis;
+      const nextBalance = Number((currentBalance + proceeds).toFixed(6));
+      const remQty = Math.max(0, Number((positionQty - sellQty).toFixed(8)));
+
+      const posUpdate = remQty > 1e-8
+        ? db.ref("positions/" + currentUid + "/" + currentCoin).set({ qty: remQty, avgCost: positionAvgCost })
+        : db.ref("positions/" + currentUid + "/" + currentCoin).remove();
+
+      Promise.all([
+        db.ref("balances/" + currentUid).set(nextBalance),
+        posUpdate,
+        db.ref("transactions").push({
+          uid: currentUid,
+          type: "sell",
+          chain: currentCoin,
+          amount: Number(proceeds.toFixed(2)),
+          note: `Sold ${sellQty} ${currentCoin} @ ${formatPrice(price)} (P&L: ${realizedPnl >= 0 ? "+" : ""}${realizedPnl.toFixed(2)})`,
+          status: "approved",
+          createdAt: Date.now()
+        })
+      ]).then(() => {
+        alert(`Sold ${sellQty} ${currentCoin} · Added ${proceeds.toFixed(2)} USDT to balance (P&L: ${realizedPnl >= 0 ? "+" : ""}${realizedPnl.toFixed(2)})`);
+      });
     }
 
     function bindUserBalance(uid) {
@@ -776,6 +1050,24 @@
       });
     }
 
+    function bindAllUserPositions(uid) {
+      if (allPositionsRef) allPositionsRef.off();
+      allPositionsRef = db.ref("positions/" + uid);
+      allPositionsRef.on("value", (snap) => {
+        allPositions = snap.val() || {};
+        const curPos = allPositions[currentCoin];
+        if (curPos && Number(curPos.qty) > 0) {
+          positionQty = Number(curPos.qty);
+          positionAvgCost = Number(curPos.avgCost || currentLatestPrice || currentBasePrice);
+        } else {
+          positionQty = 0;
+          positionAvgCost = 0;
+        }
+        updateMetaSubtext();
+        syncQtyAndPnl(false);
+      });
+    }
+
     function setBalance() {
       const targetUidInput = document.getElementById("targetUid");
       const targetUid = (targetUidInput && targetUidInput.value.trim()) ? targetUidInput.value.trim() : currentUid;
@@ -792,12 +1084,6 @@
         alert("Please enter a valid quantity");
         return;
       }
-      const maxQty = getMaxBuyQty();
-      if (val > maxQty) {
-        val = maxQty;
-        inputEl.value = String(maxQty);
-        alert("Quantity cannot exceed max affordable amount (" + maxQty + ")");
-      }
       localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(val));
       syncQtyAndPnl(false);
     }
@@ -812,11 +1098,6 @@
       let val = parseFloat(userQtyInputEl.value);
       if (isNaN(val)) return;
       if (val < 0) val = 0;
-      const maxQty = getMaxBuyQty();
-      if (val > maxQty) {
-        val = maxQty;
-        userQtyInputEl.value = String(maxQty);
-      }
       localStorage.setItem("user_qty_" + currentUid + "_" + currentCoin, String(val));
       syncQtyAndPnl(false);
     });
@@ -863,7 +1144,16 @@
       currentBasePrice = basePrice;
       currentEntryPrice = basePrice;
       hasCustomEntry = false;
-      currentLatestPrice = basePrice;
+      currentLatestPrice = latestPricesByCoin[coin] || basePrice;
+
+      const curPos = allPositions && allPositions[coin];
+      if (curPos && Number(curPos.qty) > 0) {
+        positionQty = Number(curPos.qty);
+        positionAvgCost = Number(curPos.avgCost || currentLatestPrice);
+      } else {
+        positionQty = 0;
+        positionAvgCost = 0;
+      }
 
       document.getElementById("displayTitle").textContent = title;
       document.getElementById("displayPrice").textContent = "Loading...";
@@ -893,6 +1183,9 @@
         }
         allCandles = Object.values(val).sort((a, b) => a.time - b.time);
         candleSeries.setData(allCandles);
+        if (allCandles.length > 0) {
+          latestPricesByCoin[coin] = allCandles[allCandles.length - 1].close;
+        }
         updateHeaderStats();
       });
     }
@@ -901,6 +1194,7 @@
       if (allCandles.length === 0) return;
       const last = allCandles[allCandles.length - 1];
       currentLatestPrice = last.close;
+      latestPricesByCoin[currentCoin] = last.close;
 
       const costPrice = getBindPrice();
       const pct = (((last.close - costPrice) / costPrice) * 100).toFixed(2);
@@ -986,6 +1280,7 @@
     });
 
     bindUserBalance(currentUid);
+    bindAllUserPositions(currentUid);
     loadCoin("BTC", "BTC/USDT Bitcoin", 65000);
 
     window.addEventListener("resize", () => {
