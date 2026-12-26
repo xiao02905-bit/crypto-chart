@@ -121,20 +121,9 @@
       min-width: 0;
       flex: 1 1 auto;
     }
-    .ticker-left > div {
-      min-width: 0;
-    }
-    .ticker-name {
-      font-size: 16px;
-      font-weight: 700;
-      color: #ffffff;
-    }
-    .ticker-sub {
-      font-size: 11px;
-      color: #787b86;
-      margin-top: 2px;
-      word-break: break-word;
-    }
+    .ticker-left > div { min-width: 0; }
+    .ticker-name { font-size: 16px; font-weight: 700; color: #ffffff; }
+    .ticker-sub { font-size: 11px; color: #787b86; margin-top: 2px; word-break: break-word; }
     .stat-box {
       background: #1e222d;
       border: 1px solid #2a2e39;
@@ -142,35 +131,11 @@
       padding: 5px 10px;
       min-width: 0;
     }
-    .stat-label {
-      font-size: 10px;
-      color: #848e9c;
-    }
-    .balance-value {
-      font-size: 14px;
-      font-weight: 700;
-      color: #f0b90b;
-      margin-top: 1px;
-    }
-    .holdings-sub {
-      font-size: 11px;
-      color: #9db2bd;
-      margin-top: 2px;
-      white-space: nowrap;
-    }
-    .pnl-value {
-      font-size: 14px;
-      font-weight: 700;
-      color: #089981;
-      margin-top: 1px;
-    }
-    .wallet-actions {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      flex-shrink: 0;
-      flex-wrap: wrap;
-    }
+    .stat-label { font-size: 10px; color: #848e9c; }
+    .balance-value { font-size: 14px; font-weight: 700; color: #f0b90b; margin-top: 1px; }
+    .holdings-sub { font-size: 11px; color: #9db2bd; margin-top: 2px; white-space: nowrap; }
+    .pnl-value { font-size: 14px; font-weight: 700; color: #089981; margin-top: 1px; }
+    .wallet-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; flex-wrap: wrap; }
     .wallet-btn {
       padding: 6px 10px;
       border: none;
@@ -185,13 +150,7 @@
     .btn-buy { background: #2962ff; color: #fff; }
     .btn-sell { background: #f23645; color: #fff; }
     .btn-portfolio { background: #334155; color: #fff; }
-    .qty-input-row {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin-top: 2px;
-      flex-wrap: wrap;
-    }
+    .qty-input-row { display: flex; align-items: center; gap: 4px; margin-top: 2px; flex-wrap: wrap; }
     .user-qty-input {
       width: 86px;
       max-width: 100%;
@@ -203,39 +162,11 @@
       font-size: 13px;
       font-weight: 700;
     }
-    .user-qty-btn {
-      padding: 4px 8px;
-      border: none;
-      border-radius: 5px;
-      background: #0284c7;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .user-qty-reset {
-      padding: 4px 6px;
-      border: none;
-      border-radius: 5px;
-      background: #374151;
-      color: #e5e7eb;
-      font-size: 11px;
-      cursor: pointer;
-    }
-    .ticker-price-box {
-      text-align: right;
-      flex-shrink: 0;
-    }
-    .ticker-price {
-      font-size: 18px;
-      font-weight: 700;
-      color: #089981;
-    }
-    .ticker-change {
-      font-size: 12px;
-      font-weight: 600;
-      color: #089981;
-    }
+    .user-qty-btn { padding: 4px 8px; border: none; border-radius: 5px; background: #0284c7; color: #ffffff; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .user-qty-reset { padding: 4px 6px; border: none; border-radius: 5px; background: #374151; color: #e5e7eb; font-size: 11px; cursor: pointer; }
+    .ticker-price-box { text-align: right; flex-shrink: 0; }
+    .ticker-price { font-size: 18px; font-weight: 700; color: #089981; }
+    .ticker-change { font-size: 12px; font-weight: 600; color: #089981; }
     .toolbar {
       display: none;
       flex-direction: column;
@@ -246,21 +177,8 @@
       z-index: 10;
       flex-shrink: 0;
     }
-    .toolbar-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    .ctrl-btn {
-      padding: 6px 10px;
-      border: none;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      color: #fff;
-    }
+    .toolbar-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .ctrl-btn { padding: 6px 10px; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; color: #fff; }
     .btn-up { background: #089981; }
     .btn-down { background: #f23645; }
     .btn-auto { background: #2962ff; }
@@ -277,12 +195,7 @@
       color: #fff;
       font-size: 12px;
     }
-    #chart {
-      flex: 1 1 auto;
-      width: 100%;
-      min-height: 0;
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
+    #chart { flex: 1 1 auto; width: 100%; min-height: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
     .unlock-trigger {
       position: fixed;
       right: 10px;
@@ -317,80 +230,16 @@
       border-radius: 12px;
       padding: 14px;
     }
-    .modal-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #fff;
-      margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .deposit-box {
-      background: #131722;
-      border: 1px solid #2a2e39;
-      border-radius: 8px;
-      padding: 10px;
-      margin-bottom: 10px;
-    }
-    .chain-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-    .chain-btn {
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid #363a45;
-      background: #1e222d;
-      color: #d1d4dc;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .chain-btn.active {
-      background: #2962ff;
-      border-color: #2962ff;
-      color: #fff;
-    }
-    .addr-row {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .addr-text {
-      flex: 1;
-      padding: 7px 9px;
-      border-radius: 6px;
-      background: #1e222d;
-      color: #f0b90b;
-      font-size: 12px;
-      word-break: break-all;
-      user-select: all;
-    }
-    .modal-field {
-      width: 100%;
-      padding: 8px 10px;
-      margin-bottom: 8px;
-      border-radius: 6px;
-      border: 1px solid #363a45;
-      background: #131722;
-      color: #fff;
-      font-size: 13px;
-    }
-    .tx-item {
-      padding: 8px;
-      border-radius: 8px;
-      background: #131722;
-      border: 1px solid #2a2e39;
-      margin-bottom: 6px;
-      font-size: 12px;
-    }
-    .tx-actions {
-      display: flex;
-      gap: 6px;
-      margin-top: 6px;
-    }
+    .modal-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .deposit-box { background: #131722; border: 1px solid #2a2e39; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    .chain-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .chain-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid #363a45; background: #1e222d; color: #d1d4dc; font-size: 12px; cursor: pointer; }
+    .chain-btn.active { background: #2962ff; border-color: #2962ff; color: #fff; }
+    .addr-row { display: flex; gap: 6px; align-items: center; }
+    .addr-text { flex: 1; padding: 7px 9px; border-radius: 6px; background: #1e222d; color: #f0b90b; font-size: 12px; word-break: break-all; user-select: all; }
+    .modal-field { width: 100%; padding: 8px 10px; margin-bottom: 8px; border-radius: 6px; border: 1px solid #363a45; background: #131722; color: #fff; font-size: 13px; }
+    .tx-item { padding: 8px; border-radius: 8px; background: #131722; border: 1px solid #2a2e39; margin-bottom: 6px; font-size: 12px; }
+    .tx-actions { display: flex; gap: 6px; margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -468,7 +317,7 @@
       <button class="ctrl-btn btn-down" onclick="movePrice(-0.02)">下跌 -2%</button>
       <input type="number" step="any" class="admin-input" id="targetPrice" placeholder="指定价格" />
       <button class="ctrl-btn btn-auto" onclick="setExactPrice()">设定价格</button>
-      <button class="ctrl-btn btn-auto" id="autoBtn" onclick="toggleAuto()">自动波动</button>
+      <button class="ctrl-btn btn-auto" id="autoBtn" onclick="toggleAuto()">停止后台波动</button>
       <button class="ctrl-btn btn-reset" onclick="resetChart()">重置</button>
     </div>
     <div class="toolbar-row">
@@ -608,10 +457,23 @@
     let allPositionsRef = null;
     let allPositions = {};
     let latestPricesByCoin = {};
+    let lastCandleTimeByCoin = {};
+    let bgTimers = {};
+    let backgroundSimEnabled = true;
     let positionQty = 0;
     let positionAvgCost = 0;
     let allCandles = [];
-    let timer = null;
+
+    function isAnyInputFocused() {
+      const active = document.activeElement;
+      if (!active) return false;
+      const tag = active.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    }
+
+    function isAnyModalOpen() {
+      return Boolean(document.querySelector(".modal-backdrop.show"));
+    }
 
     db.ref("deposit_addresses").on("value", (snap) => {
       const val = snap.val();
@@ -1131,12 +993,73 @@
       document.getElementById("targetEntry").value = "";
     }
 
+    function pushCandleForCoin(coin, closePrice) {
+      const meta = COIN_META[coin];
+      if (!meta) return;
+      const prevClose = Number(latestPricesByCoin[coin] || meta.base);
+      const open = prevClose;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const prevTime = Number(lastCandleTimeByCoin[coin] || (nowSec - 1));
+      const time = nowSec <= prevTime ? prevTime + 1 : nowSec;
+      const decimals = closePrice < 1 ? 4 : 2;
+      const high = Number((Math.max(open, closePrice) * 1.001).toFixed(decimals));
+      const low = Number((Math.min(open, closePrice) * 0.999).toFixed(decimals));
+      const nextClose = Number(closePrice.toFixed(decimals));
+
+      lastCandleTimeByCoin[coin] = time;
+      latestPricesByCoin[coin] = nextClose;
+
+      db.ref("candles_" + coin).push({ time, open, high, low, close: nextClose });
+    }
+
+    function seedCoinIfEmpty(coin) {
+      const meta = COIN_META[coin];
+      if (!meta) return;
+      db.ref("candles_" + coin).limitToLast(1).once("value", (snap) => {
+        const val = snap.val();
+        if (val) {
+          const latest = Object.values(val)[0];
+          if (latest) {
+            latestPricesByCoin[coin] = Number(latest.close || meta.base);
+            lastCandleTimeByCoin[coin] = Number(latest.time || Math.floor(Date.now() / 1000));
+          }
+          return;
+        }
+        let currentTime = Math.floor(Date.now() / 1000) - 30 * 60;
+        let lastClose = meta.base;
+        const initObj = {};
+        const decimals = meta.base < 1 ? 4 : 2;
+        for (let i = 0; i < 30; i++) {
+          const open = lastClose;
+          const close = Number((open * (1 + (Math.random() - 0.5) * 0.01)).toFixed(decimals));
+          const high = Number((Math.max(open, close) * 1.002).toFixed(decimals));
+          const low = Number((Math.min(open, close) * 0.998).toFixed(decimals));
+          initObj["init_" + i] = { time: currentTime, open, high, low, close };
+          lastClose = close;
+          currentTime += 60;
+        }
+        latestPricesByCoin[coin] = lastClose;
+        lastCandleTimeByCoin[coin] = currentTime - 60;
+        db.ref("candles_" + coin).set(initObj);
+      });
+    }
+
+    function startBackgroundMarketSim() {
+      Object.keys(COIN_META).forEach((coin, idx) => {
+        seedCoinIfEmpty(coin);
+        if (bgTimers[coin]) clearInterval(bgTimers[coin]);
+        const periodMs = 2200 + (idx % 4) * 350;
+        bgTimers[coin] = setInterval(() => {
+          if (!backgroundSimEnabled) return;
+          if (isAnyInputFocused() || isAnyModalOpen()) return;
+          const base = Number(latestPricesByCoin[coin] || COIN_META[coin].base);
+          const pct = (Math.random() - 0.49) * 0.008;
+          pushCandleForCoin(coin, base * (1 + pct));
+        }, periodMs);
+      });
+    }
+
     function loadCoin(coin, title, basePrice) {
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
-        document.getElementById("autoBtn").textContent = "自动波动";
-      }
       if (currentRef) currentRef.off();
       if (entryRef) entryRef.off();
 
@@ -1184,7 +1107,9 @@
         allCandles = Object.values(val).sort((a, b) => a.time - b.time);
         candleSeries.setData(allCandles);
         if (allCandles.length > 0) {
-          latestPricesByCoin[coin] = allCandles[allCandles.length - 1].close;
+          const last = allCandles[allCandles.length - 1];
+          latestPricesByCoin[coin] = Number(last.close);
+          lastCandleTimeByCoin[coin] = Number(last.time);
         }
         updateHeaderStats();
       });
@@ -1193,8 +1118,8 @@
     function updateHeaderStats() {
       if (allCandles.length === 0) return;
       const last = allCandles[allCandles.length - 1];
-      currentLatestPrice = last.close;
-      latestPricesByCoin[currentCoin] = last.close;
+      currentLatestPrice = Number(last.close);
+      latestPricesByCoin[currentCoin] = currentLatestPrice;
 
       const costPrice = getBindPrice();
       const pct = (((last.close - costPrice) / costPrice) * 100).toFixed(2);
@@ -1212,27 +1137,16 @@
       syncQtyAndPnl(false);
     }
 
-    function pushNewCandle(closePrice) {
-      const last = allCandles[allCandles.length - 1];
-      const open = last ? last.close : currentBasePrice;
-      const nowSec = Math.floor(Date.now() / 1000);
-      const time = (last && nowSec <= last.time) ? last.time + 1 : nowSec;
-      const high = Number((Math.max(open, closePrice) * 1.001).toFixed(4));
-      const low = Number((Math.min(open, closePrice) * 0.999).toFixed(4));
-      currentRef.push({ time, open, high, low, close: closePrice });
-    }
-
     function movePrice(pct) {
-      if (allCandles.length === 0) return;
-      const lastClose = allCandles[allCandles.length - 1].close;
+      const lastClose = Number(latestPricesByCoin[currentCoin] || currentLatestPrice || currentBasePrice);
       const nextClose = Number((lastClose * (1 + pct)).toFixed(lastClose < 1 ? 4 : 2));
-      pushNewCandle(nextClose);
+      pushCandleForCoin(currentCoin, nextClose);
     }
 
     function setExactPrice() {
       const val = parseFloat(document.getElementById("targetPrice").value);
       if (isNaN(val) || val <= 0) return;
-      pushNewCandle(val);
+      pushCandleForCoin(currentCoin, val);
       document.getElementById("targetPrice").value = "";
     }
 
@@ -1250,21 +1164,15 @@
         lastClose = close;
         currentTime += 60;
       }
-      currentRef.set(initObj);
+      latestPricesByCoin[currentCoin] = lastClose;
+      lastCandleTimeByCoin[currentCoin] = currentTime - 60;
+      db.ref("candles_" + currentCoin).set(initObj);
     }
 
     function toggleAuto() {
       const btn = document.getElementById("autoBtn");
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
-        btn.textContent = "自动波动";
-      } else {
-        btn.textContent = "停止波动";
-        timer = setInterval(() => {
-          movePrice((Math.random() - 0.49) * 0.012);
-        }, 1500);
-      }
+      backgroundSimEnabled = !backgroundSimEnabled;
+      btn.textContent = backgroundSimEnabled ? "停止后台波动" : "开启后台波动";
     }
 
     document.querySelectorAll(".symbol-btn").forEach((btn) => {
@@ -1282,6 +1190,7 @@
     bindUserBalance(currentUid);
     bindAllUserPositions(currentUid);
     loadCoin("BTC", "BTC/USDT Bitcoin", 65000);
+    startBackgroundMarketSim();
 
     window.addEventListener("resize", () => {
       const el = document.getElementById("chart");
