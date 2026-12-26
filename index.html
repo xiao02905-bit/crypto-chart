@@ -144,6 +144,7 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      position: relative;
     }
     .btn-deposit { background: #089981; color: #fff; }
     .btn-withdraw { background: #f0b90b; color: #131722; }
@@ -185,6 +186,20 @@
     .btn-gold { background: #f0b90b; color: #131722; }
     .btn-purple { background: #8e44ad; }
     .btn-reset { background: #5d606b; }
+    .badge-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      margin-left: 4px;
+      border-radius: 999px;
+      background: #f23645;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+    }
     .admin-input {
       width: 96px;
       max-width: 100%;
@@ -230,7 +245,7 @@
       border-radius: 12px;
       padding: 14px;
     }
-    .modal-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .modal-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .deposit-box { background: #131722; border: 1px solid #2a2e39; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
     .chain-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     .chain-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid #363a45; background: #1e222d; color: #d1d4dc; font-size: 12px; cursor: pointer; }
@@ -326,7 +341,7 @@
       <button class="ctrl-btn btn-gold" onclick="setBalance()">改余额</button>
       <input type="number" step="any" class="admin-input" id="targetEntry" placeholder="基准成本价" />
       <button class="ctrl-btn btn-purple" onclick="setEntryPrice()">设成本价</button>
-      <button class="ctrl-btn btn-auto" onclick="openReviewModal()">资金记录</button>
+      <button class="ctrl-btn btn-auto" onclick="openReviewModal()">资金记录<span class="badge-dot" id="adminNotifyBadge" style="display:none;">0</span></button>
     </div>
     <div class="toolbar-row">
       <select class="admin-input" id="adminChainSelect">
@@ -384,9 +399,15 @@
   <div class="modal-backdrop" id="reviewModal">
     <div class="modal-card">
       <div class="modal-title">
-        <span>充值 / 提现审核</span>
-        <button class="ctrl-btn btn-reset" onclick="closeModal('reviewModal')">关闭</button>
+        <span>充值 / 提现审核与通知</span>
+        <div style="display:flex;gap:6px;">
+          <button class="ctrl-btn btn-reset" onclick="clearReadNotifications()">清已读通知</button>
+          <button class="ctrl-btn btn-reset" onclick="closeModal('reviewModal')">关闭</button>
+        </div>
       </div>
+      <div style="font-size:12px;color:#9db2bd;margin-bottom:6px;">最新充提通知</div>
+      <div id="adminNotifyList" style="margin-bottom:10px;"></div>
+      <div style="font-size:12px;color:#9db2bd;margin-bottom:6px;">审核队列</div>
       <div id="adminTxList"></div>
     </div>
   </div>
@@ -395,6 +416,10 @@
     const DB_URL = "https://my-love-b46e0-default-rtdb.firebaseio.com";
     const ADMIN_KEY = "8888";
     const CANDLE_SECONDS = 60; // 一分钟一根K柱
+
+    // 可选：接入你的 Cloudflare Worker Webhook 转发 Telegram 通知（留空则仅走 Firebase 站内通知）
+    const NOTIFY_WEBHOOK_URL = "";
+    const ADMIN_TG_CHAT_ID = "";
 
     const COIN_META = {
       BTC: { title: "BTC/USDT Bitcoin", base: 65000 },
@@ -419,12 +444,14 @@
     }
 
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("admin") === ADMIN_KEY) {
+    const isAdminSession = urlParams.get("admin") === ADMIN_KEY;
+    if (isAdminSession) {
       document.getElementById("adminToolbar").style.display = "flex";
     }
     function askPassword() {
       if (prompt("请输入管理员密码：") === ADMIN_KEY) {
         document.getElementById("adminToolbar").style.display = "flex";
+        bindAdminNotifications();
       }
     }
 
@@ -460,6 +487,7 @@
     let entryRef = null;
     let balanceRef = null;
     let allPositionsRef = null;
+    let adminNotifyBound = false;
     let allPositions = {};
     let latestPricesByCoin = {};
     let bgTimers = {};
@@ -468,7 +496,6 @@
     let positionAvgCost = 0;
     let allCandles = [];
 
-    // 增量渲染追踪（避免走着走着全量刷表导致蜡烛闪断）
     let lastRenderedCoin = "";
     let lastRenderedLen = 0;
     let lastRenderedHeadTime = 0;
@@ -487,6 +514,75 @@
 
     function isAnyModalOpen() {
       return Boolean(document.querySelector(".modal-backdrop.show"));
+    }
+
+    function notifyAdminOnWalletRequest(payload) {
+      const notifyRef = db.ref("admin_notifications").push(Object.assign({}, payload, { read: false }));
+      if (NOTIFY_WEBHOOK_URL) {
+        fetch(NOTIFY_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({ chatId: ADMIN_TG_CHAT_ID }, payload))
+        }).catch(() => {});
+      }
+      return notifyRef;
+    }
+
+    function renderAdminNotifications(rawObj) {
+      const entries = Object.entries(rawObj || {}).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+      const unreadCount = entries.filter(([, n]) => n && !n.read).length;
+      const badge = document.getElementById("adminNotifyBadge");
+      if (badge) {
+        badge.textContent = String(unreadCount);
+        badge.style.display = unreadCount > 0 ? "inline-flex" : "none";
+      }
+      const box = document.getElementById("adminNotifyList");
+      if (!box) return;
+      if (!entries.length) {
+        box.innerHTML = '<div style="color:#787b86;font-size:12px;">暂无通知</div>';
+        return;
+      }
+      box.innerHTML = entries.slice(0, 15).map(([id, n]) => {
+        const actionCn = n.type === "deposit" ? "充值申请" : "提款申请";
+        const timeStr = n.createdAt ? new Date(n.createdAt).toLocaleString() : "";
+        const tag = n.read ? '<span style="color:#787b86;">[已读]</span>' : '<span style="color:#f0b90b;">[未读]</span>';
+        return `<div class="tx-item">${tag} <b>${actionCn}</b> · UID: <b>${n.uid}</b> · ${Number(n.amount).toFixed(2)} USDT${n.chain ? ` [${n.chain}]` : ""}${n.note ? ` · ${n.note}` : ""} <span style="color:#787b86;">(${timeStr})</span></div>`;
+      }).join("");
+    }
+
+    function markAllNotificationsRead() {
+      db.ref("admin_notifications").once("value", (snap) => {
+        const val = snap.val() || {};
+        const updates = {};
+        Object.entries(val).forEach(([id, n]) => {
+          if (n && !n.read) updates[id + "/read"] = true;
+        });
+        if (Object.keys(updates).length) {
+          db.ref("admin_notifications").update(updates);
+        }
+      });
+    }
+
+    function clearReadNotifications() {
+      db.ref("admin_notifications").once("value", (snap) => {
+        const val = snap.val() || {};
+        const removes = Object.entries(val)
+          .filter(([, n]) => n && n.read)
+          .map(([id]) => db.ref("admin_notifications/" + id).remove());
+        if (removes.length) {
+          Promise.all(removes).then(() => {
+            db.ref("admin_notifications").limitToLast(20).once("value", (s) => renderAdminNotifications(s.val()));
+          });
+        }
+      });
+    }
+
+    function bindAdminNotifications() {
+      if (adminNotifyBound) return;
+      adminNotifyBound = true;
+      db.ref("admin_notifications").limitToLast(30).on("value", (snap) => {
+        renderAdminNotifications(snap.val());
+      });
     }
 
     db.ref("deposit_addresses").on("value", (snap) => {
@@ -649,6 +745,7 @@
         alert("Withdrawal amount cannot exceed available balance (" + currentBalance.toFixed(2) + ")");
         return;
       }
+      const createdAt = Date.now();
       const record = {
         uid: currentUid,
         type: currentWalletMode,
@@ -656,10 +753,22 @@
         amount: amount,
         note: note,
         status: "pending",
-        createdAt: Date.now()
+        createdAt
       };
-      db.ref("transactions").push(record).then(() => {
-        alert(currentWalletMode === "deposit" ? "Deposit request submitted for review" : "Withdrawal request submitted for review");
+      const txRef = db.ref("transactions").push(record);
+      txRef.then(() => {
+        notifyAdminOnWalletRequest({
+          txId: txRef.key,
+          uid: currentUid,
+          type: currentWalletMode,
+          chain: record.chain,
+          amount,
+          note,
+          createdAt
+        });
+        alert(
+          (currentWalletMode === "deposit" ? "Deposit request submitted; admin notified" : "Withdrawal request submitted; admin notified")
+        );
         document.getElementById("walletAmount").value = "";
         document.getElementById("walletAddress").value = "";
         renderMyTransactions();
@@ -686,10 +795,14 @@
 
     function openReviewModal() {
       document.getElementById("reviewModal").classList.add("show");
+      markAllNotificationsRead();
       renderAdminTransactions();
     }
 
     function renderAdminTransactions() {
+      db.ref("admin_notifications").limitToLast(30).once("value", (snap) => {
+        renderAdminNotifications(snap.val());
+      });
       db.ref("transactions").limitToLast(30).once("value", (snap) => {
         const val = snap.val() || {};
         const entries = Object.entries(val).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
@@ -1037,7 +1150,6 @@
       document.getElementById("targetEntry").value = "";
     }
 
-    // 统一整分钟 m_<bucket> 键名写入，避免重复节点与跨分钟错位
     function upsertMinuteCandleForCoin(coin, targetClose, forceNewCandle) {
       const meta = COIN_META[coin];
       if (!meta) return;
@@ -1268,6 +1380,7 @@
 
     bindUserBalance(currentUid);
     bindAllUserPositions(currentUid);
+    if (isAdminSession) bindAdminNotifications();
     loadCoin("BTC", "BTC/USDT Bitcoin", 65000);
     startBackgroundMarketSim();
 
