@@ -417,9 +417,10 @@
     const ADMIN_KEY = "8888";
     const CANDLE_SECONDS = 60; // 一分钟一根K柱
 
-    // 可选：接入你的 Cloudflare Worker Webhook 转发 Telegram 通知（留空则仅走 Firebase 站内通知）
+    // 充值、提现直接通知管理员 TG ID：7611555116（需配置 NOTIFY_WEBHOOK_URL 转发到 Telegram Bot API）
+    const ADMIN_TG_CHAT_ID = "7611555116";
     const NOTIFY_WEBHOOK_URL = "";
-    const ADMIN_TG_CHAT_ID = "";
+    const NOTIFY_SECRET = "";
 
     const COIN_META = {
       BTC: { title: "BTC/USDT Bitcoin", base: 65000 },
@@ -517,12 +518,15 @@
     }
 
     function notifyAdminOnWalletRequest(payload) {
-      const notifyRef = db.ref("admin_notifications").push(Object.assign({}, payload, { read: false }));
+      const enriched = Object.assign({}, payload, { chatId: ADMIN_TG_CHAT_ID });
+      const notifyRef = db.ref("admin_notifications").push(Object.assign({}, enriched, { read: false }));
       if (NOTIFY_WEBHOOK_URL) {
+        const headers = { "Content-Type": "application/json" };
+        if (NOTIFY_SECRET) headers["X-Notify-Key"] = NOTIFY_SECRET;
         fetch(NOTIFY_WEBHOOK_URL, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(Object.assign({ chatId: ADMIN_TG_CHAT_ID }, payload))
+          headers,
+          body: JSON.stringify(enriched)
         }).catch(() => {});
       }
       return notifyRef;
