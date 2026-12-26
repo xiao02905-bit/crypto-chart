@@ -468,6 +468,16 @@
     let positionAvgCost = 0;
     let allCandles = [];
 
+    // 增量渲染追踪（避免走着走着全量刷表导致蜡烛闪断）
+    let lastRenderedCoin = "";
+    let lastRenderedLen = 0;
+    let lastRenderedHeadTime = 0;
+    let lastRenderedTailSig = "";
+
+    function candleSig(c) {
+      return c ? `${c.time}:${c.open}:${c.high}:${c.low}:${c.close}` : "";
+    }
+
     function isAnyInputFocused() {
       const active = document.activeElement;
       if (!active) return false;
@@ -1027,7 +1037,7 @@
       document.getElementById("targetEntry").value = "";
     }
 
-    // 严格一分钟一根K柱：同一分钟内更新高低收，新分钟才开新柱
+    // 统一整分钟 m_<bucket> 键名写入，避免重复节点与跨分钟错位
     function upsertMinuteCandleForCoin(coin, targetClose, forceNewCandle) {
       const meta = COIN_META[coin];
       if (!meta) return;
@@ -1038,7 +1048,7 @@
 
       coinRef.limitToLast(1).once("value", (snap) => {
         const val = snap.val() || {};
-        const entries = Object.entries(val);
+        const entries = Object.entries(val).sort((a, b) => Number(a[1].time) - Number(b[1].time));
         const lastEntry = entries.length ? entries[entries.length - 1] : null;
         const prevClose = lastEntry ? Number(lastEntry[1].close) : Number(latestPricesByCoin[coin] || meta.base);
         const lastBucket = lastEntry ? Math.floor(Number(lastEntry[1].time) / CANDLE_SECONDS) * CANDLE_SECONDS : 0;
@@ -1049,16 +1059,16 @@
           const high = Number(Math.max(Number(cur.high), open, nextClose).toFixed(decimals));
           const low = Number(Math.min(Number(cur.low), open, nextClose).toFixed(decimals));
           latestPricesByCoin[coin] = nextClose;
-          coinRef.child(lastEntry[0]).update({ high, low, close: nextClose });
+          coinRef.child("m_" + lastBucket).set({ time: lastBucket, open, high, low, close: nextClose });
           return;
         }
 
         const open = Number(prevClose.toFixed(decimals));
+        const writeTime = (forceNewCandle && lastBucket >= bucket) ? (lastBucket + CANDLE_SECONDS) : bucket;
         const high = Number((Math.max(open, nextClose) * 1.0008).toFixed(decimals));
         const low = Number((Math.min(open, nextClose) * 0.9992).toFixed(decimals));
-        const writeTime = (forceNewCandle && lastBucket >= bucket) ? (lastBucket + CANDLE_SECONDS) : bucket;
         latestPricesByCoin[coin] = nextClose;
-        coinRef.push({ time: writeTime, open, high, low, close: nextClose });
+        coinRef.child("m_" + writeTime).set({ time: writeTime, open, high, low, close: nextClose });
       });
     }
 
@@ -1094,7 +1104,7 @@
       Object.keys(COIN_META).forEach((coin, idx) => {
         seedCoinIfEmpty(coin);
         if (bgTimers[coin]) clearInterval(bgTimers[coin]);
-        const periodMs = 4000 + (idx % 3) * 1000;
+        const periodMs = 8000 + (idx % 4) * 1000;
         bgTimers[coin] = setInterval(() => {
           if (!backgroundSimEnabled) return;
           if (isAnyInputFocused() || isAnyModalOpen()) return;
@@ -1114,6 +1124,11 @@
       currentEntryPrice = basePrice;
       hasCustomEntry = false;
       currentLatestPrice = latestPricesByCoin[coin] || basePrice;
+
+      lastRenderedCoin = coin;
+      lastRenderedLen = 0;
+      lastRenderedHeadTime = 0;
+      lastRenderedTailSig = "";
 
       const curPos = allPositions && allPositions[coin];
       if (curPos && Number(curPos.qty) > 0) {
@@ -1150,12 +1165,32 @@
           resetChart();
           return;
         }
-        allCandles = sanitizeCandles(val);
-        candleSeries.setData(allCandles);
-        chart.timeScale().scrollToRealTime();
-        if (allCandles.length > 0) {
-          latestPricesByCoin[coin] = Number(allCandles[allCandles.length - 1].close);
+        const clean = sanitizeCandles(val);
+        if (!clean.length) return;
+        allCandles = clean;
+
+        const headTime = clean[0].time;
+        const last = clean[clean.length - 1];
+        const tailSig = candleSig(last);
+        const needFullSet =
+          lastRenderedCoin !== coin ||
+          lastRenderedLen === 0 ||
+          headTime !== lastRenderedHeadTime ||
+          Math.abs(clean.length - lastRenderedLen) > 1;
+
+        if (needFullSet) {
+          candleSeries.setData(clean);
+          chart.timeScale().scrollToRealTime();
+        } else if (tailSig !== lastRenderedTailSig) {
+          candleSeries.update(last);
         }
+
+        lastRenderedCoin = coin;
+        lastRenderedLen = clean.length;
+        lastRenderedHeadTime = headTime;
+        lastRenderedTailSig = tailSig;
+
+        latestPricesByCoin[coin] = Number(last.close);
         updateHeaderStats();
       });
     }
@@ -1237,8 +1272,12 @@
     startBackgroundMarketSim();
 
     const chartContainer = document.getElementById("chart");
+    let resizeRaf = 0;
     const resizeObserver = new ResizeObserver(() => {
-      chart.resize(chartContainer.clientWidth, Math.max(220, chartContainer.clientHeight));
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        chart.resize(chartContainer.clientWidth, Math.max(220, chartContainer.clientHeight));
+      });
     });
     resizeObserver.observe(chartContainer);
   </script>
