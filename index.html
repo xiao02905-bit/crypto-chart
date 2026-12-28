@@ -302,6 +302,7 @@
         <button class="wallet-btn btn-portfolio" onclick="openPortfolioModal()">Portfolio</button>
         <button class="wallet-btn btn-deposit" onclick="openWalletModal('deposit')">Deposit</button>
         <button class="wallet-btn btn-withdraw" onclick="openWalletModal('withdraw')">Withdraw</button>
+        <button class="wallet-btn btn-portfolio" onclick="openSupportModal()">Support</button>
       </div>
 
       <div class="stat-box">
@@ -397,6 +398,27 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="supportModal">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>Contact Support</span>
+        <button class="ctrl-btn btn-reset" onclick="closeModal('supportModal')">Close</button>
+      </div>
+      <div class="deposit-box">
+        <div class="stat-label" style="margin-bottom:6px;">Direct Telegram Support</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="ctrl-btn btn-auto" onclick="openTelegramSupport()">Open Telegram Support</button>
+          <span id="supportHandleText" style="font-size:12px;color:#f0b90b;">https://t.me/vevo889</span>
+        </div>
+      </div>
+      <div class="stat-label" style="margin-bottom:4px;">Or Leave a Message (UID auto-attached)</div>
+      <textarea rows="3" class="modal-field" id="supportMessageInput" placeholder="Describe your deposit, withdrawal, or order issue..."></textarea>
+      <button class="ctrl-btn btn-up" style="width:100%" onclick="submitSupportTicket()">Send Message</button>
+      <div style="margin-top:12px;font-size:12px;color:#848e9c;">My Support Tickets</div>
+      <div id="mySupportList" style="margin-top:6px;"></div>
+    </div>
+  </div>
+
   <!-- 管理审核弹窗保持中文 -->
   <div class="modal-backdrop" id="reviewModal">
     <div class="modal-card">
@@ -422,6 +444,7 @@
     const ADMIN_TG_CHAT_ID = "7611555116";
     const NOTIFY_WEBHOOK_URL = "";
     const NOTIFY_SECRET = "";
+    const SUPPORT_TG_URL = "https://t.me/vevo889";
 
     const COIN_META = {
       BTC: { title: "BTC/USDT Bitcoin", base: 65000 },
@@ -548,10 +571,11 @@
         return;
       }
       box.innerHTML = entries.slice(0, 15).map(([id, n]) => {
-        const actionCn = n.type === "deposit" ? "充值申请" : "提款申请";
+        const actionCn = n.type === "deposit" ? "充值申请" : (n.type === "support" ? "客服留言" : "提款申请");
         const timeStr = n.createdAt ? new Date(n.createdAt).toLocaleString() : "";
         const tag = n.read ? '<span style="color:#787b86;">[已读]</span>' : '<span style="color:#f0b90b;">[未读]</span>';
-        return `<div class="tx-item">${tag} <b>${actionCn}</b> · UID: <b>${n.uid}</b> · ${Number(n.amount).toFixed(2)} USDT${n.chain ? ` [${n.chain}]` : ""}${n.note ? ` · ${n.note}` : ""} <span style="color:#787b86;">(${timeStr})</span></div>`;
+        const amtText = n.type === "support" ? "" : ` · ${Number(n.amount || 0).toFixed(2)} USDT`;
+        return `<div class="tx-item">${tag} <b>${actionCn}</b> · UID: <b>${n.uid}</b>${amtText}${n.chain ? ` [${n.chain}]` : ""}${n.note ? ` · ${n.note}` : ""} <span style="color:#787b86;">(${timeStr})</span></div>`;
       }).join("");
     }
 
@@ -642,6 +666,72 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.remove("show");
+    }
+
+    function openSupportModal() {
+      const handleEl = document.getElementById("supportHandleText");
+      if (handleEl) handleEl.textContent = SUPPORT_TG_URL;
+      document.getElementById("supportMessageInput").value = "";
+      document.getElementById("supportModal").classList.add("show");
+      renderMySupportTickets();
+    }
+
+    function openTelegramSupport() {
+      if (!SUPPORT_TG_URL) return;
+      if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.openTelegramLink === "function" && SUPPORT_TG_URL.startsWith("https://t.me/")) {
+        window.Telegram.WebApp.openTelegramLink(SUPPORT_TG_URL);
+      } else if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.openLink === "function") {
+        window.Telegram.WebApp.openLink(SUPPORT_TG_URL);
+      } else {
+        window.open(SUPPORT_TG_URL, "_blank", "noopener,noreferrer");
+      }
+    }
+
+    function submitSupportTicket() {
+      const input = document.getElementById("supportMessageInput");
+      const msg = (input.value || "").trim();
+      if (!msg) {
+        alert("Please enter your message");
+        return;
+      }
+      const createdAt = Date.now();
+      const ticket = {
+        uid: currentUid,
+        coin: currentCoin,
+        message: msg,
+        status: "open",
+        createdAt
+      };
+      db.ref("support_tickets").push(ticket).then(() => {
+        notifyAdminOnWalletRequest({
+          type: "support",
+          uid: currentUid,
+          amount: 0,
+          chain: currentCoin,
+          note: "客服留言: " + msg,
+          createdAt
+        });
+        input.value = "";
+        alert("Support message sent");
+        renderMySupportTickets();
+      });
+    }
+
+    function renderMySupportTickets() {
+      db.ref("support_tickets").orderByChild("uid").equalTo(currentUid).limitToLast(10).once("value", (snap) => {
+        const val = snap.val() || {};
+        const items = Object.values(val).sort((a, b) => b.createdAt - a.createdAt);
+        const box = document.getElementById("mySupportList");
+        if (!box) return;
+        if (!items.length) {
+          box.innerHTML = '<div style="color:#787b86;">No messages yet</div>';
+          return;
+        }
+        box.innerHTML = items.map((it) => {
+          const t = it.createdAt ? new Date(it.createdAt).toLocaleString() : "";
+          return `<div class="tx-item"><b>[${it.coin || "GEN"}]</b> ${it.message} <span style="color:#787b86;">(${t})</span></div>`;
+        }).join("");
+      });
     }
 
     function switchToCoin(coin) {
