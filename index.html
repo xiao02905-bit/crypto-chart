@@ -337,12 +337,14 @@
     </div>
     <div class="toolbar-row">
       <input type="text" class="admin-input" id="targetUid" placeholder="用户ID(可选)" />
+      <button class="ctrl-btn btn-auto" onclick="lookupUserBalance()">查余额</button>
       <input type="number" step="any" class="admin-input" id="targetBalance" placeholder="可用金额" />
       <button class="ctrl-btn btn-gold" onclick="setBalance()">改余额</button>
       <input type="number" step="any" class="admin-input" id="targetEntry" placeholder="基准成本价" />
       <button class="ctrl-btn btn-purple" onclick="setEntryPrice()">设成本价</button>
       <button class="ctrl-btn btn-auto" onclick="openReviewModal()">资金记录<span class="badge-dot" id="adminNotifyBadge" style="display:none;">0</span></button>
     </div>
+    <div class="toolbar-row" id="adminUserLookupResult" style="font-size:12px;color:#9db2bd;"></div>
     <div class="toolbar-row">
       <select class="admin-input" id="adminChainSelect">
         <option value="TRC20">TRC20</option>
@@ -417,7 +419,6 @@
     const ADMIN_KEY = "8888";
     const CANDLE_SECONDS = 60; // 一分钟一根K柱
 
-    // 充值、提现直接通知管理员 TG ID：7611555116（需配置 NOTIFY_WEBHOOK_URL 转发到 Telegram Bot API）
     const ADMIN_TG_CHAT_ID = "7611555116";
     const NOTIFY_WEBHOOK_URL = "";
     const NOTIFY_SECRET = "";
@@ -1062,13 +1063,48 @@
       });
     }
 
+    function lookupUserBalance() {
+      const targetUidInput = document.getElementById("targetUid");
+      const uid = (targetUidInput && targetUidInput.value.trim()) ? targetUidInput.value.trim() : currentUid;
+      const resultEl = document.getElementById("adminUserLookupResult");
+      if (resultEl) resultEl.textContent = `正在查询 UID: ${uid}...`;
+
+      Promise.all([
+        db.ref("balances/" + uid).once("value"),
+        db.ref("positions/" + uid).once("value")
+      ]).then(([balSnap, posSnap]) => {
+        const balVal = balSnap.val();
+        const bal = balVal === null || balVal === undefined ? 0 : Number(balVal);
+        const posObj = posSnap.val() || {};
+
+        const posText = Object.entries(posObj)
+          .filter(([, p]) => p && Number(p.qty) > 0)
+          .map(([coin, p]) => `${coin}: ${Number(p.qty)} (均价 ${formatPrice(Number(p.avgCost || 0))})`)
+          .join(" | ");
+
+        const balanceInput = document.getElementById("targetBalance");
+        if (balanceInput) balanceInput.value = String(bal);
+
+        if (resultEl) {
+          resultEl.innerHTML =
+            `UID <b>${uid}</b> · 可用余额: <b style="color:#f0b90b;">${bal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT</b>` +
+            (balVal === null || balVal === undefined ? ' <span style="color:#787b86;">(数据库无记录，默认0)</span>' : "") +
+            ` · 持仓: ${posText || "无"}`;
+        }
+      }).catch((err) => {
+        if (resultEl) resultEl.textContent = `查询失败: ${err.message || err}`;
+      });
+    }
+
     function setBalance() {
       const targetUidInput = document.getElementById("targetUid");
       const targetUid = (targetUidInput && targetUidInput.value.trim()) ? targetUidInput.value.trim() : currentUid;
       const val = parseFloat(document.getElementById("targetBalance").value);
       if (isNaN(val) || val < 0) return;
-      db.ref("balances/" + targetUid).set(val);
-      document.getElementById("targetBalance").value = "";
+      db.ref("balances/" + targetUid).set(val).then(() => {
+        document.getElementById("targetBalance").value = "";
+        lookupUserBalance();
+      });
     }
 
     function saveUserQty() {
